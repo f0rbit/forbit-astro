@@ -69,7 +69,7 @@ describe("cached_fetch SWR semantics", () => {
 		expect(hit).toBeDefined();
 	});
 
-	it("cold-fetch failure returns err and leaves the cache empty", async () => {
+	it("cold-fetch failure returns err and is cached briefly", async () => {
 		const cache = make_fake_cache();
 		const ctx = make_fake_ctx();
 		let calls = 0;
@@ -83,12 +83,98 @@ describe("cached_fetch SWR semantics", () => {
 		expect(first.ok).toBe(false);
 		if (!first.ok) expect(first.error.code).toBe("boom");
 
-		const hit = await cache.match(new Request("https://cache.local/dev/cold-fail"));
-		expect(hit).toBeUndefined();
-
 		const second = await cached_fetch({ cache, ctx, name: "cold-fail", ttlSeconds: 600, fetcher });
 		expect(second.ok).toBe(false);
+		if (!second.ok) expect(second.error.message).toBe("cold fetch failure");
+		expect(calls).toBe(1);
+
+		advance(61 * 1000);
+		const third = await cached_fetch({ cache, ctx, name: "cold-fail", ttlSeconds: 600, fetcher });
+		expect(third.ok).toBe(false);
+		expect(ctx.promises.length).toBe(1);
+		await Promise.all(ctx.promises);
 		expect(calls).toBe(2);
+	});
+
+	it("failureTtlSeconds overrides the default failure window", async () => {
+		const cache = make_fake_cache();
+		const ctx = make_fake_ctx();
+		let calls = 0;
+		const fetcher = async (): Promise<Result<string[], ProviderError>> => {
+			calls++;
+			return err({ code: "boom", message: "failure" });
+		};
+
+		const first = await cached_fetch({
+			cache,
+			ctx,
+			name: "short-fail",
+			ttlSeconds: 600,
+			fetcher,
+			failureTtlSeconds: 30,
+		});
+		expect(first.ok).toBe(false);
+
+		advance(31 * 1000);
+		const second = await cached_fetch({
+			cache,
+			ctx,
+			name: "short-fail",
+			ttlSeconds: 600,
+			fetcher,
+			failureTtlSeconds: 30,
+		});
+		expect(second.ok).toBe(false);
+		expect(ctx.promises.length).toBe(1);
+		await Promise.all(ctx.promises);
+		expect(calls).toBe(2);
+	});
+
+	it("a failed background refresh keeps the stale success instead of caching the failure", async () => {
+		const cache = make_fake_cache();
+		const ctx = make_fake_ctx();
+		let calls = 0;
+		const fetcher = async (): Promise<Result<string[], ProviderError>> => {
+			calls++;
+			if (calls === 1) return ok(["good"]);
+			return err({ code: "down", message: "refresh failure" });
+		};
+
+		const seeded = await cached_fetch({ cache, ctx, name: "keep-good", ttlSeconds: 600, fetcher });
+		expect(seeded.ok).toBe(true);
+		advance(601 * 1000);
+		const stale = await cached_fetch({ cache, ctx, name: "keep-good", ttlSeconds: 600, fetcher });
+		expect(stale.ok).toBe(true);
+		await Promise.all(ctx.promises);
+		expect(calls).toBe(2);
+
+		const after = await cached_fetch({ cache, ctx, name: "keep-good", ttlSeconds: 600, fetcher });
+		expect(after.ok).toBe(true);
+		if (after.ok) expect(after.value).toEqual(["good"]);
+	});
+
+	it("a recovered fetch overwrites the cached failure", async () => {
+		const cache = make_fake_cache();
+		const ctx = make_fake_ctx();
+		let calls = 0;
+		const fetcher = async (): Promise<Result<string[], ProviderError>> => {
+			calls++;
+			if (calls === 1) return err({ code: "down", message: "first failure" });
+			return ok(["v2"]);
+		};
+
+		const first = await cached_fetch({ cache, ctx, name: "recovery", ttlSeconds: 600, fetcher });
+		expect(first.ok).toBe(false);
+
+		advance(61 * 1000);
+		const stale = await cached_fetch({ cache, ctx, name: "recovery", ttlSeconds: 600, fetcher });
+		expect(stale.ok).toBe(false);
+		expect(ctx.promises.length).toBe(1);
+		await Promise.all(ctx.promises);
+
+		const recovered = await cached_fetch({ cache, ctx, name: "recovery", ttlSeconds: 600, fetcher });
+		expect(recovered.ok).toBe(true);
+		if (recovered.ok) expect(recovered.value).toEqual(["v2"]);
 	});
 
 	it("stale hit returns stale value, schedules refresh, and a later read sees the new value", async () => {
