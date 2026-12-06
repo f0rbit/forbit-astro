@@ -1,42 +1,34 @@
 {
 	"grouped": [
 		{
-			"category": "PULL_REQUEST",
-			"date": 1796464800000,
-			"title": "feat: media timeline",
-			"permalink": "https://github.com/f0rbit/devpad/pull/10",
-			"project": "devpad",
-			"owner": "f0rbit",
-			"commits": [
-				{
-					"category": "GITHUB",
-					"date": 1796464800000,
-					"title": "feat: provider",
-					"permalink": "https://github.com/f0rbit/devpad/commit/aaaa0001aaaa0001aaaa0001aaaa0001aaaa0001",
-					"sha": "aaaa0001aaaa0001aaaa0001aaaa0001aaaa0001",
-					"project": "devpad",
-					"owner": "f0rbit"
-				},
-				{
-					"category": "GITHUB",
-					"date": 1796464800000,
-					"title": "fix: mapper",
-					"permalink": "https://github.com/f0rbit/devpad/commit/aaaa0002aaaa0002aaaa0002aaaa0002aaaa0002",
-					"sha": "aaaa0002aaaa0002aaaa0002aaaa0002aaaa0002",
-					"project": "devpad",
-					"owner": "f0rbit"
-				}
-			]
-		},
-		{
 			"category": "COMMITS",
 			"commits": [
 				{
 					"category": "GITHUB",
+					"date": 1796468400000,
+					"title": "fix: grouping",
+					"permalink": "https://github.com/f0rbit/devpad/commit/9992999299929992999299929992999299929992",
+					"sha": "9992999299929992999299929992999299929992",
+					"project": "devpad",
+					"owner": "f0rbit",
+					"pr_commits": 1
+				},
+				{
+					"category": "GITHUB",
+					"date": 1796464800000,
+					"title": "feat: media timeline",
+					"permalink": "https://github.com/f0rbit/devpad/commit/9991999199919991999199919991999199919991",
+					"sha": "9991999199919991999199919991999199919991",
+					"project": "devpad",
+					"owner": "f0rbit",
+					"pr_commits": 2
+				},
+				{
+					"category": "GITHUB",
 					"date": 1796461200000,
 					"title": "docs: notes",
-					"permalink": "https://github.com/f0rbit/devpad/commit/bbbb0002bbbb0002bbbb0002bbbb0002bbbb0002",
-					"sha": "bbbb0002bbbb0002bbbb0002bbbb0002bbbb0002",
+					"permalink": "https://github.com/f0rbit/devpad/commit/bbb2bbb2bbb2bbb2bbb2bbb2bbb2bbb2bbb2bbb2",
+					"sha": "bbb2bbb2bbb2bbb2bbb2bbb2bbb2bbb2bbb2bbb2",
 					"project": "devpad",
 					"owner": "f0rbit"
 				},
@@ -44,14 +36,14 @@
 					"category": "GITHUB",
 					"date": 1796457600000,
 					"title": "chore: bump",
-					"permalink": "https://github.com/f0rbit/devpad/commit/bbbb0001bbbb0001bbbb0001bbbb0001bbbb0001",
-					"sha": "bbbb0001bbbb0001bbbb0001bbbb0001bbbb0001",
+					"permalink": "https://github.com/f0rbit/devpad/commit/bbb1bbb1bbb1bbb1bbb1bbb1bbb1bbb1bbb1bbb1",
+					"sha": "bbb1bbb1bbb1bbb1bbb1bbb1bbb1bbb1bbb1bbb1",
 					"project": "devpad",
 					"owner": "f0rbit"
 				}
 			],
-			"date": 1796461200000,
-			"title": "2 commits to f0rbit/devpad",
+			"date": 1796468400000,
+			"title": "4 commits to f0rbit/devpad",
 			"project": "devpad"
 		},
 		{
@@ -61,8 +53,8 @@
 					"category": "GITHUB",
 					"date": 1796454000000,
 					"title": "feat: ingest",
-					"permalink": "https://github.com/f0rbit/pulse/commit/cccc0001cccc0001cccc0001cccc0001cccc0001",
-					"sha": "cccc0001cccc0001cccc0001cccc0001cccc0001",
+					"permalink": "https://github.com/f0rbit/pulse/commit/ccc1ccc1ccc1ccc1ccc1ccc1ccc1ccc1ccc1ccc1",
+					"sha": "ccc1ccc1ccc1ccc1ccc1ccc1ccc1ccc1ccc1ccc1",
 					"project": "pulse",
 					"owner": "f0rbit"
 				}
@@ -76,10 +68,28 @@
 			"commits": [
 				{
 					"category": "GITHUB",
+					"date": 1796378400000,
+					"title": "release: multi-source feeds",
+					"permalink": "https://github.com/f0rbit/hackertui/commit/9993999399939993999399939993999399939993",
+					"sha": "9993999399939993999399939993999399939993",
+					"project": "hackertui",
+					"owner": "f0rbit",
+					"pr_commits": 1
+				}
+			],
+			"date": 1796378400000,
+			"title": "1 commits to f0rbit/hackertui",
+			"project": "hackertui"
+		},
+		{
+			"category": "COMMITS",
+			"commits": [
+				{
+					"category": "GITHUB",
 					"date": 1796299200000,
 					"title": "feat: graph",
-					"permalink": "https://github.com/f0rbit/devpad/commit/dddd0001dddd0001dddd0001dddd0001dddd0001",
-					"sha": "dddd0001dddd0001dddd0001dddd0001dddd0001",
+					"permalink": "https://github.com/f0rbit/devpad/commit/ddd1ddd1ddd1ddd1ddd1ddd1ddd1ddd1ddd1ddd1",
+					"sha": "ddd1ddd1ddd1ddd1ddd1ddd1ddd1ddd1ddd1ddd1",
 					"project": "devpad",
 					"owner": "f0rbit"
 				}
@@ -95,8 +105,8 @@
 					"category": "GITHUB",
 					"date": 1795186800000,
 					"title": "feat: knob",
-					"permalink": "https://github.com/acme/widgets/commit/eeee0002eeee0002eeee0002eeee0002eeee0002",
-					"sha": "eeee0002eeee0002eeee0002eeee0002eeee0002",
+					"permalink": "https://github.com/acme/widgets/commit/eee2eee2eee2eee2eee2eee2eee2eee2eee2eee2",
+					"sha": "eee2eee2eee2eee2eee2eee2eee2eee2eee2eee2",
 					"project": "widgets",
 					"owner": "acme"
 				},
@@ -104,24 +114,25 @@
 					"category": "GITHUB",
 					"date": 1795183200000,
 					"title": "feat: dial",
-					"permalink": "https://github.com/acme/widgets/commit/eeee0001eeee0001eeee0001eeee0001eeee0001",
-					"sha": "eeee0001eeee0001eeee0001eeee0001eeee0001",
+					"permalink": "https://github.com/acme/widgets/commit/eee1eee1eee1eee1eee1eee1eee1eee1eee1eee1",
+					"sha": "eee1eee1eee1eee1eee1eee1eee1eee1eee1eee1",
 					"project": "widgets",
 					"owner": "acme"
+				},
+				{
+					"category": "GITHUB",
+					"date": 1795179600000,
+					"title": "feat: widgets v1",
+					"permalink": "https://github.com/acme/widgets/commit/aaa6aaa6aaa6aaa6aaa6aaa6aaa6aaa6aaa6aaa6",
+					"sha": "aaa6aaa6aaa6aaa6aaa6aaa6aaa6aaa6aaa6aaa6",
+					"project": "widgets",
+					"owner": "acme",
+					"pr_commits": 2
 				}
 			],
 			"date": 1795186800000,
-			"title": "2 commits to f0rbit/widgets",
+			"title": "3 commits to acme/widgets",
 			"project": "widgets"
-		},
-		{
-			"category": "PULL_REQUEST",
-			"date": 1795179600000,
-			"title": "feat: widgets v1",
-			"permalink": "https://github.com/acme/widgets/pull/2",
-			"project": "widgets",
-			"owner": "acme",
-			"commits": []
 		},
 		{
 			"category": "COMMITS",
@@ -130,8 +141,8 @@
 					"category": "GITHUB",
 					"date": 1794308400000,
 					"title": "init",
-					"permalink": "https://github.com/f0rbit/devpad/commit/ffff0001ffff0001ffff0001ffff0001ffff0001",
-					"sha": "ffff0001ffff0001ffff0001ffff0001ffff0001",
+					"permalink": "https://github.com/f0rbit/devpad/commit/fff1fff1fff1fff1fff1fff1fff1fff1fff1fff1",
+					"sha": "fff1fff1fff1fff1fff1fff1fff1fff1fff1fff1",
 					"project": "devpad",
 					"owner": "f0rbit"
 				}
@@ -143,39 +154,31 @@
 	],
 	"ungrouped": [
 		{
-			"category": "PULL_REQUEST",
-			"date": 1796464800000,
-			"title": "feat: media timeline",
-			"permalink": "https://github.com/f0rbit/devpad/pull/10",
+			"category": "GITHUB",
+			"date": 1796468400000,
+			"title": "fix: grouping",
+			"permalink": "https://github.com/f0rbit/devpad/commit/9992999299929992999299929992999299929992",
+			"sha": "9992999299929992999299929992999299929992",
 			"project": "devpad",
 			"owner": "f0rbit",
-			"commits": [
-				{
-					"category": "GITHUB",
-					"date": 1796464800000,
-					"title": "feat: provider",
-					"permalink": "https://github.com/f0rbit/devpad/commit/aaaa0001aaaa0001aaaa0001aaaa0001aaaa0001",
-					"sha": "aaaa0001aaaa0001aaaa0001aaaa0001aaaa0001",
-					"project": "devpad",
-					"owner": "f0rbit"
-				},
-				{
-					"category": "GITHUB",
-					"date": 1796464800000,
-					"title": "fix: mapper",
-					"permalink": "https://github.com/f0rbit/devpad/commit/aaaa0002aaaa0002aaaa0002aaaa0002aaaa0002",
-					"sha": "aaaa0002aaaa0002aaaa0002aaaa0002aaaa0002",
-					"project": "devpad",
-					"owner": "f0rbit"
-				}
-			]
+			"pr_commits": 1
+		},
+		{
+			"category": "GITHUB",
+			"date": 1796464800000,
+			"title": "feat: media timeline",
+			"permalink": "https://github.com/f0rbit/devpad/commit/9991999199919991999199919991999199919991",
+			"sha": "9991999199919991999199919991999199919991",
+			"project": "devpad",
+			"owner": "f0rbit",
+			"pr_commits": 2
 		},
 		{
 			"category": "GITHUB",
 			"date": 1796461200000,
 			"title": "docs: notes",
-			"permalink": "https://github.com/f0rbit/devpad/commit/bbbb0002bbbb0002bbbb0002bbbb0002bbbb0002",
-			"sha": "bbbb0002bbbb0002bbbb0002bbbb0002bbbb0002",
+			"permalink": "https://github.com/f0rbit/devpad/commit/bbb2bbb2bbb2bbb2bbb2bbb2bbb2bbb2bbb2bbb2",
+			"sha": "bbb2bbb2bbb2bbb2bbb2bbb2bbb2bbb2bbb2bbb2",
 			"project": "devpad",
 			"owner": "f0rbit"
 		},
@@ -183,8 +186,8 @@
 			"category": "GITHUB",
 			"date": 1796457600000,
 			"title": "chore: bump",
-			"permalink": "https://github.com/f0rbit/devpad/commit/bbbb0001bbbb0001bbbb0001bbbb0001bbbb0001",
-			"sha": "bbbb0001bbbb0001bbbb0001bbbb0001bbbb0001",
+			"permalink": "https://github.com/f0rbit/devpad/commit/bbb1bbb1bbb1bbb1bbb1bbb1bbb1bbb1bbb1bbb1",
+			"sha": "bbb1bbb1bbb1bbb1bbb1bbb1bbb1bbb1bbb1bbb1",
 			"project": "devpad",
 			"owner": "f0rbit"
 		},
@@ -192,17 +195,27 @@
 			"category": "GITHUB",
 			"date": 1796454000000,
 			"title": "feat: ingest",
-			"permalink": "https://github.com/f0rbit/pulse/commit/cccc0001cccc0001cccc0001cccc0001cccc0001",
-			"sha": "cccc0001cccc0001cccc0001cccc0001cccc0001",
+			"permalink": "https://github.com/f0rbit/pulse/commit/ccc1ccc1ccc1ccc1ccc1ccc1ccc1ccc1ccc1ccc1",
+			"sha": "ccc1ccc1ccc1ccc1ccc1ccc1ccc1ccc1ccc1ccc1",
 			"project": "pulse",
 			"owner": "f0rbit"
 		},
 		{
 			"category": "GITHUB",
+			"date": 1796378400000,
+			"title": "release: multi-source feeds",
+			"permalink": "https://github.com/f0rbit/hackertui/commit/9993999399939993999399939993999399939993",
+			"sha": "9993999399939993999399939993999399939993",
+			"project": "hackertui",
+			"owner": "f0rbit",
+			"pr_commits": 1
+		},
+		{
+			"category": "GITHUB",
 			"date": 1796299200000,
 			"title": "feat: graph",
-			"permalink": "https://github.com/f0rbit/devpad/commit/dddd0001dddd0001dddd0001dddd0001dddd0001",
-			"sha": "dddd0001dddd0001dddd0001dddd0001dddd0001",
+			"permalink": "https://github.com/f0rbit/devpad/commit/ddd1ddd1ddd1ddd1ddd1ddd1ddd1ddd1ddd1ddd1",
+			"sha": "ddd1ddd1ddd1ddd1ddd1ddd1ddd1ddd1ddd1ddd1",
 			"project": "devpad",
 			"owner": "f0rbit"
 		},
@@ -210,8 +223,8 @@
 			"category": "GITHUB",
 			"date": 1795186800000,
 			"title": "feat: knob",
-			"permalink": "https://github.com/acme/widgets/commit/eeee0002eeee0002eeee0002eeee0002eeee0002",
-			"sha": "eeee0002eeee0002eeee0002eeee0002eeee0002",
+			"permalink": "https://github.com/acme/widgets/commit/eee2eee2eee2eee2eee2eee2eee2eee2eee2eee2",
+			"sha": "eee2eee2eee2eee2eee2eee2eee2eee2eee2eee2",
 			"project": "widgets",
 			"owner": "acme"
 		},
@@ -219,26 +232,27 @@
 			"category": "GITHUB",
 			"date": 1795183200000,
 			"title": "feat: dial",
-			"permalink": "https://github.com/acme/widgets/commit/eeee0001eeee0001eeee0001eeee0001eeee0001",
-			"sha": "eeee0001eeee0001eeee0001eeee0001eeee0001",
+			"permalink": "https://github.com/acme/widgets/commit/eee1eee1eee1eee1eee1eee1eee1eee1eee1eee1",
+			"sha": "eee1eee1eee1eee1eee1eee1eee1eee1eee1eee1",
 			"project": "widgets",
 			"owner": "acme"
 		},
 		{
-			"category": "PULL_REQUEST",
+			"category": "GITHUB",
 			"date": 1795179600000,
 			"title": "feat: widgets v1",
-			"permalink": "https://github.com/acme/widgets/pull/2",
+			"permalink": "https://github.com/acme/widgets/commit/aaa6aaa6aaa6aaa6aaa6aaa6aaa6aaa6aaa6aaa6",
+			"sha": "aaa6aaa6aaa6aaa6aaa6aaa6aaa6aaa6aaa6aaa6",
 			"project": "widgets",
 			"owner": "acme",
-			"commits": []
+			"pr_commits": 2
 		},
 		{
 			"category": "GITHUB",
 			"date": 1794308400000,
 			"title": "init",
-			"permalink": "https://github.com/f0rbit/devpad/commit/ffff0001ffff0001ffff0001ffff0001ffff0001",
-			"sha": "ffff0001ffff0001ffff0001ffff0001ffff0001",
+			"permalink": "https://github.com/f0rbit/devpad/commit/fff1fff1fff1fff1fff1fff1fff1fff1fff1fff1",
+			"sha": "fff1fff1fff1fff1fff1fff1fff1fff1fff1fff1",
 			"project": "devpad",
 			"owner": "f0rbit"
 		}

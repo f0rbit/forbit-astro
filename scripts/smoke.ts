@@ -7,10 +7,24 @@ type Check = {
 	/** Substring the response body must contain. */
 	expectBody?: string;
 	skipLocal?: boolean;
+	/** Body-level assertion; returns a failure note, or undefined when the body is fine. */
+	inspectBody?: (body: string) => string | undefined;
 };
 
 // Each rendered timeline row carries this attribute (src/components/activity/Timeline.astro).
 const ACTIVITY_EVENT = 'data-testid="activity-event"';
+
+// A row that names no commit (sha link, or a commit list) is a bare title with no repo: the
+// merged-PR regression that rendered "<title>" alone. Every row must carry one of these.
+const ROW_MARKERS = ["activity-hash", "commit-entry-hash"];
+
+function rows_without_commit(body: string): string | undefined {
+	const rows = body.split(ACTIVITY_EVENT).slice(1);
+	const bare = rows.filter((row) => !ROW_MARKERS.some((marker) => row.includes(marker)));
+	return bare.length
+		? `${bare.length.toString()}/${rows.length.toString()} activity rows lack a sha link or commit list`
+		: undefined;
+}
 
 export async function main() {
 	const BASE_URL = process.env.BASE_URL ?? process.argv[2];
@@ -22,10 +36,22 @@ export async function main() {
 	const is_local = /^https?:\/\/(localhost|127\.0\.0\.1)/.test(BASE_URL);
 
 	const checks: Check[] = [
-		{ path: "/", expectStatus: 200, expectContentType: "text/html", expectBody: ACTIVITY_EVENT },
+		{
+			path: "/",
+			expectStatus: 200,
+			expectContentType: "text/html",
+			expectBody: ACTIVITY_EVENT,
+			inspectBody: rows_without_commit,
+		},
 		{ path: "/projects", expectStatus: 200, expectContentType: "text/html" },
 		{ path: "/blog", expectStatus: 200, expectContentType: "text/html" },
-		{ path: "/timeline", expectStatus: 200, expectContentType: "text/html", expectBody: ACTIVITY_EVENT },
+		{
+			path: "/timeline",
+			expectStatus: 200,
+			expectContentType: "text/html",
+			expectBody: ACTIVITY_EVENT,
+			inspectBody: rows_without_commit,
+		},
 		{ path: "/og/default.png", expectStatus: 200, expectContentType: "image/png" },
 		{ path: "/sitemap-index.xml", expectStatus: 200, expectContentType: "application/xml", skipLocal: true },
 	];
@@ -42,9 +68,10 @@ export async function main() {
 				const ct = r.headers.get("content-type") ?? "";
 				const ok_status = r.status === c.expectStatus;
 				const ok_type = !c.expectContentType || ct.startsWith(c.expectContentType);
-				const ok_body = !c.expectBody || (await r.text()).includes(c.expectBody);
-				const note = ok_body ? undefined : `body missing ${c.expectBody ?? ""}`;
-				return { ...c, url, status: r.status, contentType: ct, ok: ok_status && ok_type && ok_body, note };
+				const body = c.expectBody ? await r.text() : "";
+				const missing = c.expectBody && !body.includes(c.expectBody) ? `body missing ${c.expectBody}` : undefined;
+				const note = missing ?? (c.inspectBody ? c.inspectBody(body) : undefined);
+				return { ...c, url, status: r.status, contentType: ct, ok: ok_status && ok_type && !note, note };
 			} catch (err) {
 				return { ...c, url, status: 0, contentType: "fetch-failed", ok: false, err: String(err) };
 			}
