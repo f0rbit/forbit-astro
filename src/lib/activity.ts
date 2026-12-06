@@ -14,20 +14,12 @@ export type FeedCommit = {
 	sha: string;
 	project: string;
 	owner: string;
+	/** Set only on a merged pull request's row: how many commits it stands for in the heatmap/stats. */
+	pr_commits?: number;
 };
 
-export type FeedPullRequest = {
-	category: "PULL_REQUEST";
-	date: number;
-	title: string;
-	permalink: string;
-	project: string;
-	owner: string;
-	/** The PR's own commits, dated at the PR's timestamp (devpad carries no per-commit time for them). */
-	commits: FeedCommit[];
-};
-
-export type FeedItem = FeedCommit | FeedPullRequest;
+/** Every feed row is a commit: merged PRs become their merge commit, unmerged PRs are dropped. */
+export type FeedItem = FeedCommit;
 
 export type CommitsEvent = {
 	category: "COMMITS";
@@ -47,10 +39,6 @@ function split_repo(repo: string): RepoName {
 	return { owner: repo.slice(0, slash), project: repo.slice(slash + 1) };
 }
 
-function first_line(message: string): string {
-	return message.split("\n", 1)[0] ?? "";
-}
-
 function commit_from_item(item: TimelineItem): FeedCommit | null {
 	if (item.payload.type !== "commit") return null;
 	return {
@@ -63,24 +51,21 @@ function commit_from_item(item: TimelineItem): FeedCommit | null {
 	};
 }
 
-function pull_request_from_item(item: TimelineItem): FeedPullRequest | null {
-	if (item.payload.type !== "pull_request") return null;
-	const date = Date.parse(item.timestamp);
-	const repo = split_repo(item.payload.repo);
+// devpad moves a merged PR's squash/merge commit out of the commit groups and onto the PR, so the
+// PR is the only trace of that main-branch commit: render it as that commit, like the old feed did.
+function merged_pull_request_from_item(item: TimelineItem): FeedCommit | null {
+	if (item.payload.type !== "pull_request" || item.payload.state !== "merged") return null;
+	const { repo, merge_commit_sha, commit_shas } = item.payload;
+	const sha = merge_commit_sha ?? commit_shas.at(-1);
+	if (!sha) return null;
 	return {
-		category: "PULL_REQUEST",
-		date,
+		category: "GITHUB",
+		date: Date.parse(item.timestamp),
 		title: item.title,
-		permalink: item.url,
-		...repo,
-		commits: item.payload.commits.map((commit) => ({
-			category: "GITHUB",
-			date,
-			title: first_line(commit.message),
-			permalink: commit.url,
-			sha: commit.sha,
-			...repo,
-		})),
+		permalink: `https://github.com/${repo}/commit/${sha}`,
+		sha,
+		...split_repo(repo),
+		pr_commits: Math.max(commit_shas.length, 1),
 	};
 }
 
@@ -88,22 +73,38 @@ function items_from_entry(entry: TimelineItem | CommitGroup): FeedItem[] {
 	if (entry.type === "commit_group") {
 		return entry.commits.map(commit_from_item).filter((commit) => commit !== null);
 	}
-	const item = commit_from_item(entry) ?? pull_request_from_item(entry);
+	const item = commit_from_item(entry) ?? merged_pull_request_from_item(entry);
 	return item ? [item] : [];
+}
+
+// A merged PR's row wins over a plain commit with the same sha: it carries the PR's heatmap weight.
+function dedupe_by_sha(items: FeedItem[]): FeedItem[] {
+	const by_sha = items.reduce<Map<string, FeedItem>>((seen, item) => {
+		const kept = seen.get(item.sha);
+		if (!kept || (kept.pr_commits === undefined && item.pr_commits !== undefined)) seen.set(item.sha, item);
+		return seen;
+	}, new Map());
+	return [...by_sha.values()];
 }
 
 /**
  * Flattens devpad's date/commit groups back into forbit's flat feed shape, newest first.
  * devpad's grouping is deliberately discarded: `get_timeline` owns forbit's grouping.
- * Non-GitHub item types (posts, videos, ...) are dropped.
+ * Merged pull requests become a commit row for their merge commit; open and closed PRs and
+ * non-GitHub item types (posts, videos, ...) are dropped. Rows are unique by sha.
  */
 export function to_feed_items(groups: DateGroup[]): FeedItem[] {
-	return groups.flatMap((group) => group.items.flatMap(items_from_entry)).toSorted((a, b) => b.date - a.date);
+	return dedupe_by_sha(groups.flatMap((group) => group.items.flatMap(items_from_entry))).toSorted(
+		(a, b) => b.date - a.date,
+	);
 }
 
-/** Every commit in the feed, including the commits carried by pull requests. Drives the heatmap and stats. */
+/**
+ * One entry per counted commit. Drives the heatmap and stats: a merged PR counts its own commits
+ * (at least one, never the merge commit on top) on the PR's date.
+ */
 export function commit_events(items: FeedItem[]): FeedCommit[] {
-	return items.flatMap((item) => (item.category === "GITHUB" ? [item] : item.commits));
+	return items.flatMap((item) => Array.from({ length: item.pr_commits ?? 1 }, () => item));
 }
 
 /** devpad's `since` is an inclusive UTC YYYY-MM-DD. */
@@ -141,11 +142,9 @@ function joins_run(run: FeedCommit[], commit: FeedCommit): boolean {
 }
 
 function step(state: GroupState, item: FeedItem, group_commits: boolean): GroupState {
-	if (item.category === "GITHUB" && group_commits) {
-		if (joins_run(state.run, item)) return { events: state.events, run: [...state.run, item] };
-		return { events: flush(state), run: [item] };
-	}
-	return { events: [...flush(state), item], run: [] };
+	if (!group_commits) return { events: [...state.events, item], run: [] };
+	if (joins_run(state.run, item)) return { events: state.events, run: [...state.run, item] };
+	return { events: flush(state), run: [item] };
 }
 
 /**
