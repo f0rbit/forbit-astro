@@ -10,7 +10,16 @@ export type DevpadProvider = {
 	getPost(slug: string): Promise<Result<Post, ProviderError>>;
 };
 
-type DevpadConfig = { base_url: string; api_key: string; fetch_impl?: FetchLike; timeout_ms?: number };
+export type DevpadClientConfig = { base_url: string; api_key: string; fetch_impl?: FetchLike; timeout_ms?: number };
+
+export function make_devpad_client(config: DevpadClientConfig): ApiClient {
+	return new ApiClient({
+		base_url: config.base_url,
+		api_key: config.api_key,
+		// @devpad/api types custom_fetch as Bun's `typeof fetch`, which requires a `preconnect` member
+		custom_fetch: Object.assign(with_timeout(config.fetch_impl, config.timeout_ms), { preconnect: () => undefined }),
+	});
+}
 
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument -- @devpad/api post response shape untyped here, deferred (lint-adoption scope only) */
 // oxlint-disable-next-line typescript/no-explicit-any -- see above
@@ -34,20 +43,15 @@ export function devpad_post_to_local(post: any): Post {
 }
 /* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument */
 
-function to_provider_error(e: { message: string; code?: string }): ProviderError {
+export function to_provider_error(e: { message: string; code?: string }): ProviderError {
 	return { code: e.code ?? "devpad_error", message: e.message };
 }
 
 export class HttpDevpadProvider implements DevpadProvider {
 	private readonly client: ApiClient;
 
-	constructor(config: DevpadConfig) {
-		this.client = new ApiClient({
-			base_url: config.base_url,
-			api_key: config.api_key,
-			// @devpad/api types custom_fetch as Bun's `typeof fetch`, which requires a `preconnect` member
-			custom_fetch: Object.assign(with_timeout(config.fetch_impl, config.timeout_ms), { preconnect: () => undefined }),
-		});
+	constructor(config: DevpadClientConfig) {
+		this.client = make_devpad_client(config);
 	}
 
 	async listProjects(): Promise<Result<Project[], ProviderError>> {

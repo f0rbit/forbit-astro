@@ -1,6 +1,7 @@
 ---
 import { Collapsible } from '@f0rbit/ui'
-import { fetch_timeline, get_timeline, type AppLocals } from '../../utils'
+import { fetch_timeline, type AppLocals } from '../../utils'
+import { events_for_repo, get_timeline } from '../../lib/activity'
 import { format_relative_time } from '../../lib/time'
 import CommitList from './CommitList.astro'
 interface Props {
@@ -11,12 +12,11 @@ interface Props {
 
 const { limit, group_commits, project_repo = null } = Astro.props
 
-const activity = await fetch_timeline(Astro.locals as AppLocals)
+const activity = await fetch_timeline(Astro.locals as AppLocals, Date.now())
 
 let events = get_timeline(activity, group_commits)
 
-// oxlint-disable-next-line typescript/no-explicit-any -- events come from get_timeline(), untyped pending its own @todo in utils.ts
-if (project_repo) events = events.filter((event: any) => event.permalink && event.permalink.includes(project_repo))
+if (project_repo) events = events_for_repo(events, project_repo)
 
 // limit the response
 if (limit) events = events.slice(0, limit)
@@ -26,9 +26,9 @@ if (limit) events = events.slice(0, limit)
     <div class="activity-timeline-line"></div>
     <div class="stack stack-sm activity-timeline-events">
         {
-            events.map((event: any) => {
+            events.map((event) => {
                 return (
-                    <div class="activity-event">
+                    <div class="activity-event" data-testid="activity-event">
                         <div class="activity-dot" />
                         <div class="activity-content row row-sm">
                             <span class="text-xs activity-time">{format_relative_time(new Date(event.date))}</span>
@@ -44,7 +44,7 @@ if (limit) events = events.slice(0, limit)
                                 </p>
                             )}
                             {event.category == 'COMMITS' &&
-                                (event.commits?.length > 5 ? (
+                                (event.commits.length > 5 ? (
                                     <Collapsible client:visible trigger={`${event.commits.length} commits`}>
                                         <CommitList commits={event.commits} />
                                     </Collapsible>

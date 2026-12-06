@@ -3,7 +3,10 @@ import { type Project, type BlogGroup, BLOG_GROUP, type Post } from "./types";
 import { cached_fetch, type CacheCtx } from "./lib/cache";
 import type { AppProviders, ProviderError, Result } from "./providers/types";
 
+import { timeline_since, to_feed_items, type FeedItem } from "./lib/activity";
+
 export { format_duration } from "./lib/time";
+export { get_timeline } from "./lib/activity";
 
 const DEFAULT_TTL_SECONDS = 10 * 60; // 10 minutes, fallback for any uncategorised cache name
 
@@ -81,11 +84,15 @@ export async function get_blog_posts(locals: AppLocals): Promise<Post[]> {
 	return result_to_array(result, "BLOG");
 }
 
-export async function fetch_timeline(locals: AppLocals): Promise<unknown[]> {
+export async function fetch_timeline(locals: AppLocals, now_ms: number): Promise<FeedItem[]> {
 	const result = await get_cached(
 		locals,
 		"timeline",
-		() => locals.providers.postsFeed.fetchTimeline(),
+		async () => {
+			const response = await locals.providers.mediaTimeline.fetch({ since: timeline_since(now_ms) });
+			if (!response.ok) return response;
+			return ok(to_feed_items(response.value.data.groups));
+		},
 		TTL_SECONDS.timeline,
 	);
 	return result_to_array(result, "TIMELINE");
@@ -147,57 +154,3 @@ export async function get_project_html(
 	);
 	return result_to_value(result, "PROJECT_HTML") ?? "";
 }
-
-/** @todo fix typings */
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return, @typescript-eslint/restrict-template-expressions -- everything below cascades from the untyped params above, see @todo */
-// oxlint-disable-next-line typescript/no-explicit-any -- see @todo above, deferred out of lint-adoption scope
-export function get_timeline(activities: any, group_commits: any) {
-	const DAY_IN_MS = 24 * 60 * 60 * 1000;
-	// oxlint-disable-next-line typescript/no-explicit-any -- see @todo above
-	const event_timeline: any = [];
-	const timeline = activities.toReversed();
-
-	// oxlint-disable-next-line typescript/no-explicit-any -- see @todo above
-	let commits: any = [];
-	let last_commit_date = 0;
-
-	const push_commits = () => {
-		if (commits.length > 0) {
-			event_timeline.push({
-				category: "COMMITS",
-				commits: commits.slice().toReversed(),
-				date: commits[commits.length - 1].date,
-				title: `${commits.length} commits to f0rbit/${commits[0].project}`,
-				project: commits[0].project,
-			});
-			commits = [];
-		}
-	};
-
-	for (const item of timeline) {
-		if (item.category == "BLOG") continue;
-		if (item.category === "GITHUB" && group_commits) {
-			const item_date = item.date;
-
-			if (
-				commits.length === 0 ||
-				(item.project === commits[0].project && item_date - last_commit_date <= 3 * DAY_IN_MS)
-			) {
-				commits.push(item);
-				last_commit_date = item_date;
-			} else {
-				push_commits();
-				commits = [item];
-				last_commit_date = item_date;
-			}
-		} else {
-			push_commits();
-			event_timeline.push(item);
-		}
-	}
-
-	push_commits();
-
-	return event_timeline.toReversed();
-}
-/* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return, @typescript-eslint/restrict-template-expressions */

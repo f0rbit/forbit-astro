@@ -56,14 +56,16 @@ export default defineConfig({
 					context: "server",
 					access: "secret",
 				}),
-				POSTS_URL: envField.string({
-					context: "server",
-					access: "secret",
-				}),
 				DEVPAD_URL: envField.string({
 					context: "server",
 					access: "secret",
 					default: "https://devpad.tools/api/v1",
+				}),
+				// devpad media profile whose timeline feeds /timeline, the home feed and project pages.
+				DEVPAD_MEDIA_PROFILE: envField.string({
+					context: "server",
+					access: "secret",
+					default: "public-timeline",
 				}),
 				// Pulse analytics config — pk_* ingest keys are write-only and public-safe by
 				// design. Defaults mirror wrangler.jsonc vars so local `astro dev` works as-is.

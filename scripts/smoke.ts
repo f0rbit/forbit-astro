@@ -1,6 +1,16 @@
 #!/usr/bin/env bun
 
-type Check = { path: string; expectStatus: number; expectContentType?: string; skipLocal?: boolean };
+type Check = {
+	path: string;
+	expectStatus: number;
+	expectContentType?: string;
+	/** Substring the response body must contain. */
+	expectBody?: string;
+	skipLocal?: boolean;
+};
+
+// Each rendered timeline row carries this attribute (src/components/activity/Timeline.astro).
+const ACTIVITY_EVENT = 'data-testid="activity-event"';
 
 export async function main() {
 	const BASE_URL = process.env.BASE_URL ?? process.argv[2];
@@ -12,10 +22,10 @@ export async function main() {
 	const is_local = /^https?:\/\/(localhost|127\.0\.0\.1)/.test(BASE_URL);
 
 	const checks: Check[] = [
-		{ path: "/", expectStatus: 200, expectContentType: "text/html" },
+		{ path: "/", expectStatus: 200, expectContentType: "text/html", expectBody: ACTIVITY_EVENT },
 		{ path: "/projects", expectStatus: 200, expectContentType: "text/html" },
 		{ path: "/blog", expectStatus: 200, expectContentType: "text/html" },
-		{ path: "/timeline", expectStatus: 200, expectContentType: "text/html" },
+		{ path: "/timeline", expectStatus: 200, expectContentType: "text/html", expectBody: ACTIVITY_EVENT },
 		{ path: "/og/default.png", expectStatus: 200, expectContentType: "image/png" },
 		{ path: "/sitemap-index.xml", expectStatus: 200, expectContentType: "application/xml", skipLocal: true },
 	];
@@ -32,7 +42,9 @@ export async function main() {
 				const ct = r.headers.get("content-type") ?? "";
 				const ok_status = r.status === c.expectStatus;
 				const ok_type = !c.expectContentType || ct.startsWith(c.expectContentType);
-				return { ...c, url, status: r.status, contentType: ct, ok: ok_status && ok_type };
+				const ok_body = !c.expectBody || (await r.text()).includes(c.expectBody);
+				const note = ok_body ? undefined : `body missing ${c.expectBody ?? ""}`;
+				return { ...c, url, status: r.status, contentType: ct, ok: ok_status && ok_type && ok_body, note };
 			} catch (err) {
 				return { ...c, url, status: 0, contentType: "fetch-failed", ok: false, err: String(err) };
 			}
@@ -42,7 +54,8 @@ export async function main() {
 	let failed = 0;
 	for (const r of results) {
 		const tag = r.ok ? "PASS" : "FAIL";
-		console.log(`${tag} ${r.status.toString()} ${r.contentType.split(";")[0]} ${r.url}`);
+		const note = "note" in r && r.note ? ` (${r.note})` : "";
+		console.log(`${tag} ${r.status.toString()} ${r.contentType.split(";")[0]} ${r.url}${note}`);
 		if (!r.ok) failed++;
 	}
 	for (const s of skipped) {

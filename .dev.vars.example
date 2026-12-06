@@ -2,5 +2,4 @@
 # Production secrets are managed in the Cloudflare dashboard.
 DEVPAD_API_KEY=<devpad api key>
 DEVTO_KEY=<devto api key>
-POSTS_URL=<media-timeline url>
 DEVPAD_URL=https://devpad.tools/api/v1

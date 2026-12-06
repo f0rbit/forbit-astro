@@ -31,9 +31,11 @@ PRs against `main` auto-publish a preview URL (Workers Builds posts the URL as a
 
 - `DEVPAD_API_KEY` (secret)
 - `DEVTO_KEY` (secret)
-- `POSTS_URL` (secret or var, your call)
-- `DEVPAD_URL` is already declared in `wrangler.jsonc` as a `vars` entry; no
-  dashboard action needed.
+- `DEVPAD_URL` and `DEVPAD_MEDIA_PROFILE` are declared in `wrangler.jsonc` as
+  `vars` entries; no dashboard action needed. The activity timeline reads
+  devpad's `DEVPAD_MEDIA_PROFILE` profile with the same `DEVPAD_API_KEY`.
+- `POSTS_URL` is no longer read (the old VPS feed is gone); delete it from the
+  dashboard if it is still set.
 
 ### 4. First deploy + custom domain
 
@@ -50,9 +52,18 @@ PRs against `main` auto-publish a preview URL (Workers Builds posts the URL as a
 - Copy the URL, register it on DevPad's blog publish webhook (DevPad UI).
 - Background and cache-flush story: `docs/content-publishing.md`.
 
+## Verbs
+
+- `gate` -- `bun run gate`: typecheck -> test -> lint -> fmt:check -> build,
+  fail-fast. Run it before opening a PR.
+- `deploy` -- Workers Builds on push to `main` (no local deploy verb).
+- `ship` -- `~/.config/opencode/tools/ship <pr#>` (the sanctioned fallback:
+  poll CI, merge on green); Workers Builds then deploys `main`.
+- `smoke` -- `bun run smoke` against a deployed URL (see below).
+
 ## CI gates
 
-- Every build runs `bun run check` (typecheck + 56 tests) before deploy.
+- Every build runs `bun run check` (typecheck + tests) before deploy.
 - Every deploy runs `bun run smoke` against the deployed URL post-deploy.
 - A failing check or smoke leaves the previous version live (Workers atomic
   versioning).
@@ -72,8 +83,10 @@ reads `.dev.vars` automatically. Never commit it.
 
 `bun run smoke` (`scripts/smoke.ts`) takes `BASE_URL` from env or argv and hits
 6 routes (`/`, `/projects`, `/blog`, `/timeline`, `/og/default.png`,
-`/sitemap-index.xml`), asserting status + content-type. Exits non-zero on any
-failure.
+`/sitemap-index.xml`), asserting status + content-type. `/` and `/timeline`
+must also render at least one `data-testid="activity-event"` row, so a dead or
+misconfigured devpad media timeline fails smoke instead of shipping an empty
+feed. Exits non-zero on any failure.
 
 `/sitemap-index.xml` is emitted at build time by `@astrojs/sitemap`. Against
 `wrangler dev` of a built Worker it works. Against `astro dev` it does not.
