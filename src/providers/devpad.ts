@@ -1,5 +1,6 @@
 import { ApiClient, ok, err } from "@devpad/api";
 import type { Result, ProviderError } from "./types";
+import { with_timeout, type FetchLike } from "./fetch-timeout";
 import { type Project, type Post, PROJECT_VISIBILITY, BLOG_GROUP } from "../types";
 
 export type DevpadProvider = {
@@ -9,7 +10,7 @@ export type DevpadProvider = {
 	getPost(slug: string): Promise<Result<Post, ProviderError>>;
 };
 
-type DevpadConfig = { base_url: string; api_key: string };
+type DevpadConfig = { base_url: string; api_key: string; fetch_impl?: FetchLike; timeout_ms?: number };
 
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument -- @devpad/api post response shape untyped here, deferred (lint-adoption scope only) */
 // oxlint-disable-next-line typescript/no-explicit-any -- see above
@@ -41,7 +42,12 @@ export class HttpDevpadProvider implements DevpadProvider {
 	private readonly client: ApiClient;
 
 	constructor(config: DevpadConfig) {
-		this.client = new ApiClient({ base_url: config.base_url, api_key: config.api_key });
+		this.client = new ApiClient({
+			base_url: config.base_url,
+			api_key: config.api_key,
+			// @devpad/api types custom_fetch as Bun's `typeof fetch`, which requires a `preconnect` member
+			custom_fetch: Object.assign(with_timeout(config.fetch_impl, config.timeout_ms), { preconnect: () => undefined }),
+		});
 	}
 
 	async listProjects(): Promise<Result<Project[], ProviderError>> {

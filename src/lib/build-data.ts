@@ -20,7 +20,6 @@ const BLOG_GROUP_DEV = "dev";
 function make_client() {
 	// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- worker-configuration.d.ts declares these as always-present `string` for the Workers runtime, but this function runs in plain Node at `astro build` (see file header) where they're genuinely optional
 	const base_url = process.env.DEVPAD_URL ?? process.env.VITE_DEVPAD_URL ?? "https://devpad.tools/api/v1";
-	// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- see above
 	const api_key = process.env.DEVPAD_API_KEY ?? process.env.VITE_DEVPAD_API_KEY;
 	if (!api_key) return null;
 	return new ApiClient({ base_url, api_key });

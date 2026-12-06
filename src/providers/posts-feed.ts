@@ -1,26 +1,21 @@
-import { ok, err } from "@devpad/api";
 import type { Result, ProviderError } from "./types";
+import { fetch_json_with_timeout, type FetchLike } from "./fetch-timeout";
 
 export type PostsFeedProvider = {
 	fetchTimeline(): Promise<Result<unknown[], ProviderError>>;
 };
 
-type PostsFeedConfig = { url: string };
+type PostsFeedConfig = { url: string; fetch_impl?: FetchLike; timeout_ms?: number };
 
 export class HttpPostsFeedProvider implements PostsFeedProvider {
 	constructor(private readonly config: PostsFeedConfig) {}
 
 	async fetchTimeline(): Promise<Result<unknown[], ProviderError>> {
-		try {
-			const response = await fetch(this.config.url);
-			if (!response.ok) {
-				return err({ code: "fetch_failed", message: `posts-feed returned ${response.status.toString()}` });
-			}
-			const data: unknown = await response.json();
-			return ok(data as unknown[]);
-		} catch (e) {
-			const message = e instanceof Error ? e.message : String(e);
-			return err({ code: "network_error", message });
-		}
+		return await fetch_json_with_timeout<unknown[]>({
+			url: this.config.url,
+			source: "posts-feed",
+			fetch_impl: this.config.fetch_impl,
+			timeout_ms: this.config.timeout_ms,
+		});
 	}
 }
