@@ -3,6 +3,7 @@ import Page from '../layouts/Page.astro'
 import PromptLine from '../components/PromptLine.astro'
 import TimelineComponent from '../components/activity/Timeline.astro'
 import { fetch_timeline, type AppLocals } from '../utils'
+import { commit_events } from '../lib/activity'
 import { format_relative_time } from '../lib/time'
 
 export const prerender = false
@@ -11,32 +12,24 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const WEEKS = 52
 const TOTAL_DAYS = WEEKS * 7
 
+const now = Date.now()
+
 // `fetch_timeline` is cached (see utils.ts's get_cached), so calling it here as
 // well as inside <TimelineComponent> below reads the same cached payload rather
-// than issuing a second provider fetch. Raw feed items are untyped upstream
-// (see get_timeline's own @todo in utils.ts) — only used here to derive the
-// heatmap + summary stats, never to reimplement the grouping pipeline itself.
-// oxlint-disable-next-line typescript/no-explicit-any -- see comment above
-const activity = (await fetch_timeline(Astro.locals as AppLocals)) as any[]
+// than issuing a second provider fetch. Commits here include those carried by
+// pull requests; day buckets are UTC, matching devpad's date groups.
+const commit_list = commit_events(await fetch_timeline(Astro.locals as AppLocals, now))
 
-// oxlint-disable-next-line typescript/no-explicit-any -- see comment above
-const commit_events = activity.filter((item: any) => item.category === 'GITHUB')
-
-const now = Date.now()
-const year_start = new Date(new Date(now).getFullYear(), 0, 1).getTime()
-// oxlint-disable-next-line typescript/no-explicit-any -- see comment above
-const commits_this_year = commit_events.filter((event: any) => event.date >= year_start).length
-// oxlint-disable-next-line typescript/no-explicit-any -- see comment above
-const repo_count = new Set(commit_events.map((event: any) => event.project)).size
-// oxlint-disable-next-line typescript/no-explicit-any -- see comment above
-const last_push_ms = commit_events.reduce((max: number, event: any) => Math.max(max, event.date), 0)
+const year_start = Date.UTC(new Date(now).getUTCFullYear(), 0, 1)
+const commits_this_year = commit_list.filter((event) => event.date >= year_start).length
+const repo_count = new Set(commit_list.map((event) => `${event.owner}/${event.project}`)).size
+const last_push_ms = commit_list.reduce((max, event) => Math.max(max, event.date), 0)
 const last_push = last_push_ms > 0 ? format_relative_time(new Date(last_push_ms)) : 'no pushes yet'
 
-const today_start = new Date(now).setHours(0, 0, 0, 0)
+const today_start = new Date(now).setUTCHours(0, 0, 0, 0)
 const day_counts = new Map<number, number>()
-// oxlint-disable-next-line typescript/no-explicit-any -- see comment above
-for (const event of commit_events as any[]) {
-    const day_start = new Date(event.date).setHours(0, 0, 0, 0)
+for (const event of commit_list) {
+    const day_start = new Date(event.date).setUTCHours(0, 0, 0, 0)
     day_counts.set(day_start, (day_counts.get(day_start) ?? 0) + 1)
 }
 const max_count = Math.max(0, ...day_counts.values())

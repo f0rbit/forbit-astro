@@ -13,6 +13,7 @@
 	},
 	"vars": {
 		"DEVPAD_URL": "https://devpad.tools/api/v1",
+		"DEVPAD_MEDIA_PROFILE": "public-timeline",
 		// pk_* ingest keys are write-only and public-safe by design — meant to ship in browser bundles.
 		"PUBLIC_PULSE_INGEST_URL": "https://pulse.devpad.tools",
 		"PUBLIC_PULSE_PROJECT_ID": "project_9a4e5f36-6555-4a75-9dac-413686f4e35b",

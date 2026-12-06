@@ -17,7 +17,7 @@ recommendations that were evaluated but not implemented.
   flag and inherits the same server-rendered default.
 - All page data comes from remote APIs through the Provider pattern
   (`src/providers/devpad.ts`, `src/providers/devto.ts`,
-  `src/providers/posts-feed.ts`), wired into `Astro.locals.providers` by
+  `src/providers/media-timeline.ts`), wired into `Astro.locals.providers` by
   `src/middleware.ts`'s `onRequest`.
 - The single TTFB lever already in place is the SWR edge cache:
   `src/lib/cache.ts`'s `cached_fetch`, backed by the Workers Cache API
@@ -31,7 +31,7 @@ recommendations that were evaluated but not implemented.
   (`src/lib/cache.ts:56`) so the _next_ request gets fresh data without the
   requesting user paying the upstream latency. Because content is
   remote-API-driven, TTFB on an actual cache miss is dominated by upstream
-  API latency (devpad, dev.to, the posts-feed), not by Astro/Workers
+  API latency (devpad, dev.to, the devpad media timeline), not by Astro/Workers
   overhead.
 
 ## Shipped this initiative (with impact)
@@ -177,7 +177,7 @@ contains "text/html"`) enabling caching for this zone/route, or the Worker
 ## Prerender evaluation (Task 5.2, item 2)
 
 Every route was checked against `prerender`. All of them read from
-`Astro.locals.providers` (devpad/dev.to/posts-feed) at request time, so
+`Astro.locals.providers` (devpad/dev.to/media-timeline) at request time, so
 their content changes whenever those upstream sources change — none is
 genuinely static. `prerender = true` was **not** applied to any route; all
 routes remain SSR and lean on the SWR cache described above. This is a

@@ -1,10 +1,8 @@
 ---
-// commits come from utils.ts's get_timeline(), which has a `@todo fix typings`
-// (untyped intermediate shape) — matching `any` here rather than fabricating
-// a type for a shape that's about to be retyped upstream.
+import type { FeedCommit } from '../../lib/activity'
+
 interface Props {
-    // oxlint-disable-next-line typescript/no-explicit-any -- see above
-    commits: any[]
+    commits: FeedCommit[]
 }
 
 const { commits } = Astro.props;
@@ -14,8 +12,7 @@ const { commits } = Astro.props;
     <div class="commit-list-rail"></div>
     <div class="stack stack-sm commit-list-entries">
         {
-            // oxlint-disable-next-line typescript/no-explicit-any -- see @todo above interface Props
-            commits.map((commit: any) => (
+            commits.map((commit) => (
                 <p class="text-sm commit-entry">
                     <a href={commit.permalink} class="font-mono commit-entry-hash">
                         {commit.sha.slice(0, 7)}

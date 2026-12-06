@@ -4,6 +4,8 @@ import { get_projects, get_blog_posts, fetch_timeline, get_project, get_blog_pos
 import { make_fake_cache, make_fake_ctx, make_fake_providers } from "../helpers";
 import type { Project, Post } from "../../src/types";
 import { PROJECT_VISIBILITY, BLOG_GROUP } from "../../src/types";
+import { ProfileTimelineResponseSchema } from "@devpad/api/schema/media";
+import { PROFILE_TIMELINE_RAW, EXPECTED_FEED_ITEMS } from "../fixtures/profile-timeline";
 
 function create_call_counter(): { count: number; increment(): void } {
 	const counter = {
@@ -199,22 +201,21 @@ describe("Data Loading Integration", () => {
 	});
 
 	describe("fetch_timeline", () => {
-		it("returns the array from posts-feed provider on success", async () => {
-			const timeline_data = [
-				{ category: "BLOG", date: new Date("2024-01-20").toISOString() },
-				{ category: "GITHUB", date: new Date("2024-01-15").toISOString() },
-			];
-			providers.postsFeed.timeline = timeline_data;
+		const NOW = Date.parse("2026-12-06T12:00:00Z");
 
-			const result = await fetch_timeline(locals);
+		it("flattens the media timeline into feed items and asks for a year of history", async () => {
+			providers.mediaTimeline.response = ProfileTimelineResponseSchema.parse(PROFILE_TIMELINE_RAW);
 
-			expect(result).toEqual(timeline_data);
+			const result = await fetch_timeline(locals, NOW);
+
+			expect(result).toEqual(EXPECTED_FEED_ITEMS);
+			expect(providers.mediaTimeline.calls).toEqual([{ since: "2025-12-06" }]);
 		});
 
-		it("returns [] when posts-feed fails", async () => {
-			providers.postsFeed.failures.add("fetchTimeline");
+		it("returns [] when the media timeline fails", async () => {
+			providers.mediaTimeline.failures.add("fetch");
 
-			const result = await fetch_timeline(locals);
+			const result = await fetch_timeline(locals, NOW);
 
 			expect(result).toEqual([]);
 		});
