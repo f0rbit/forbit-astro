@@ -69,12 +69,6 @@ const jsonLd = post ? article_json_ld(post, canonical, og_image) : undefined;
 					</h1>
 					<div class="row row-between post-meta font-mono text-sm text-subtle">
 						<div class="row row-sm post-meta-group">
-							<span class="row row-sm author">
-								<span class="author-avatar" aria-hidden="true">
-									f
-								</span>
-								forbit
-							</span>
 							<span class="row row-sm">
 								<Calendar size={13} />
 								<PublishTime client:visible date={post.published_at} />
@@ -94,14 +88,6 @@ const jsonLd = post ? article_json_ld(post, canonical, og_image) : undefined;
 					</div>
 
 					<article class="post-prose" set:html={html} />
-
-					{post.tag_list.length > 0 && (
-						<div class="row row-sm post-tags text-xs">
-							{post.tag_list.map((tag) => (
-								<span class="post-tag">#{tag}</span>
-							))}
-						</div>
-					)}
 
 					<div class="row row-between post-nav text-sm">
 						{prev_post ? (
@@ -152,18 +138,6 @@ const jsonLd = post ? article_json_ld(post, canonical, og_image) : undefined;
 		flex-wrap: wrap;
 		row-gap: var(--space-xs);
 	}
-	.author-avatar {
-		width: 1.5rem;
-		height: 1.5rem;
-		border-radius: 30%;
-		background: linear-gradient(135deg, var(--term-gray-85), var(--term-gray-72));
-		color: var(--bg);
-		font-weight: 800;
-		font-size: var(--text-xs);
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-	}
 	.post-category {
 		color: var(--term-link);
 	}
@@ -180,14 +154,8 @@ const jsonLd = post ? article_json_ld(post, canonical, og_image) : undefined;
 		color: var(--term-gray-85);
 	}
 
-	.post-tags {
-		margin: var(--space-lg) 0 var(--space-md);
-	}
-	.post-tag {
-		color: var(--fg-faint);
-	}
-
 	.post-nav {
+		margin-top: var(--space-lg);
 		border-top: 1px solid var(--term-border-inner);
 		padding-top: var(--space-md);
 	}
