@@ -26,7 +26,7 @@
 		"@astrojs/solid-js": "^3.0.2",
 		"@devpad/api": "2.6.27",
 		"@f0rbit/pulse-client": "^0.0.1",
-		"@f0rbit/ui": "^0.1.9",
+		"@f0rbit/ui": "0.2.0",
 		"astro": "^4.10.3",
 		"astro-icon": "^1.1.0",
 		"astro-navbar": "^2.3.0",
