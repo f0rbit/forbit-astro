@@ -160,6 +160,10 @@ article.specification h3 {
 	border-radius: var(--radius);
 	font-size: var(--text-sm);
 	padding: 0.125rem 0.375rem;
+	/* @f0rbit/ui 0.2.0 defaults: --fg-subtle label, 1.25rem line-height, nowrap — keep the 0.1.x look */
+	--badge-fg: var(--fg-muted);
+	line-height: inherit;
+	white-space: normal;
 }
 
 /* Colored variants: outlined style — bright fg colors for text + border, no fill */
