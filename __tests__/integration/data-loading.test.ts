@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from "bun:test";
 import type { AppLocals } from "../../src/utils";
 import { get_projects, get_blog_posts, fetch_timeline, get_project, get_blog_post } from "../../src/utils";
 import { make_fake_cache, make_fake_ctx, make_fake_providers } from "../helpers";
+import { HttpDevpadProvider } from "../../src/providers/devpad";
 import type { Project, Post } from "../../src/types";
 import { PROJECT_VISIBILITY, BLOG_GROUP } from "../../src/types";
 import { ProfileTimelineResponseSchema } from "@devpad/api/schema/media";
@@ -58,6 +59,17 @@ function make_test_post(overrides?: Partial<Post>): Post {
 		...overrides,
 	};
 	return post;
+}
+
+function serving_devpad(body_for: (url: URL) => unknown): HttpDevpadProvider {
+	return new HttpDevpadProvider({
+		base_url: "https://devpad.test.invalid",
+		api_key: "test-api-key-long-enough",
+		fetch_impl: async (input) => {
+			const url = new URL(input instanceof Request ? input.url : input.toString());
+			return new Response(JSON.stringify(body_for(url)), { status: 200 });
+		},
+	});
 }
 
 describe("Data Loading Integration", () => {
@@ -194,7 +206,7 @@ describe("Data Loading Integration", () => {
 
 			// In-memory provider returns all posts; HTTP provider filters out archived posts.
 			// This test documents that in-memory provider behavior diverges from HTTP provider
-			// which filters posts with archived=true (see HttpDevpadProvider.listPosts line 60).
+			// which filters unpublished and archived posts (see HttpDevpadProvider.listPosts).
 			expect(result).toHaveLength(2);
 			expect(result.map((p) => p.slug)).toEqual(["normal-post-1", "normal-post-2"]);
 		});
@@ -229,120 +241,81 @@ describe("Data Loading Integration", () => {
 			});
 			providers.devpad.projects = [project];
 
-			// Seed the cache by calling get_projects
 			await get_projects(locals);
-
-			// Count calls to get_project method
-			const counter = create_call_counter();
-			wrap_provider_with_counter(providers.devpad, "getProject", counter);
+			providers.devpad.projects = [];
 
 			const result = await get_project(locals, "cached-project-1");
 
-			expect(result).toBeDefined();
 			expect(result?.project_id).toBe("cached-project-1");
-			expect(counter.count).toBe(0); // Should NOT call get_project, uses cache
 		});
 
-		it("falls back to get_project when ID not in cached list", async () => {
-			const cached_project = make_test_project({
-				project_id: "cached-project-1",
-				visibility: PROJECT_VISIBILITY.PUBLIC,
-			});
-			const other_project = make_test_project({
-				project_id: "other-project-1",
-			});
-			providers.devpad.projects = [cached_project]; // Only seed cache with one project
+		it("returns null for a project that exists upstream but is not PUBLIC", async () => {
+			const projects = [
+				make_test_project({ project_id: "shown" }),
+				make_test_project({ project_id: "echo", visibility: PROJECT_VISIBILITY.PRIVATE }),
+			];
+			// Answers any path, so a by-name lookup would find the private project.
+			const devpad = serving_devpad((url) => (url.pathname.endsWith("/projects/public") ? projects : projects[1]));
+			const http_locals = { ...locals, providers: { ...providers, devpad } };
 
-			// Seed cache with just cached-project-1
-			await get_projects(locals);
-
-			// Update projects after cache is populated, so get_project will fail
-			providers.devpad.projects = [cached_project, other_project];
-
-			const counter = create_call_counter();
-			wrap_provider_with_counter(providers.devpad, "getProject", counter);
-
-			// Query for different project (not in cache)
-			const result = await get_project(locals, "other-project-1");
-
-			expect(result?.project_id).toBe("other-project-1");
-			expect(counter.count).toBe(1); // Should call get_project as fallback
+			expect((await get_project(http_locals, "shown"))?.project_id).toBe("shown");
+			expect(await get_project(http_locals, "echo")).toBeNull();
 		});
 
-		it("falls back to get_project when cache is empty", async () => {
-			const project = make_test_project({ project_id: "direct-project-1" });
-			providers.devpad.projects = []; // Empty for listProjects
+		it("returns null when the project list fails", async () => {
+			providers.devpad.projects = [make_test_project({ project_id: "cached-project-1" })];
+			providers.devpad.failures.add("listProjects");
 
-			// Manually populate what would be found by direct get_project lookup
-			const original_get_project = providers.devpad.getProject.bind(providers.devpad);
-			let get_project_called = false;
-			providers.devpad.getProject = async function (id: string) {
-				get_project_called = true;
-				if (id === "direct-project-1") return { ok: true, value: project };
-				return await original_get_project(id);
-			};
-
-			// Query without seeding cache first (cache will be empty from listProjects)
-			const result = await get_project(locals, "direct-project-1");
-
-			expect(result?.project_id).toBe("direct-project-1");
-			expect(get_project_called).toBe(true); // Should call get_project since not in cache
-		});
-
-		it("returns null when get_project fails", async () => {
-			providers.devpad.projects = []; // Empty cache
-			providers.devpad.failures.add("getProject");
-
-			const result = await get_project(locals, "nonexistent-project");
+			const result = await get_project(locals, "cached-project-1");
 
 			expect(result).toBeNull();
 		});
 	});
 
 	describe("get_blog_post", () => {
-		it("with group BLOG_GROUP.DEVTO calls devto.getArticle(slug)", async () => {
-			const devto_post = make_test_post({
-				group: BLOG_GROUP.DEVTO,
-				slug: "devto-article",
-			});
-			providers.devto.articles = [devto_post];
+		it("resolves the same slug to the post in the requested group", async () => {
+			providers.devto.articles = [make_test_post({ group: BLOG_GROUP.DEVTO, slug: "twin", title: "From dev.to" })];
+			providers.devpad.posts = [make_test_post({ slug: "twin", title: "From devpad" })];
 
-			const devto_counter = create_call_counter();
-			const devpad_counter = create_call_counter();
-			wrap_provider_with_counter(providers.devto, "getArticle", devto_counter);
-			wrap_provider_with_counter(providers.devpad, "getPost", devpad_counter);
-
-			const result = await get_blog_post(locals, BLOG_GROUP.DEVTO, "devto-article");
-
-			expect(result?.slug).toBe("devto-article");
-			expect(devto_counter.count).toBe(1);
-			expect(devpad_counter.count).toBe(0); // Should NOT call devpad
+			expect((await get_blog_post(locals, BLOG_GROUP.DEVTO, "twin"))?.title).toBe("From dev.to");
+			expect((await get_blog_post(locals, BLOG_GROUP.DEV, "twin"))?.title).toBe("From devpad");
 		});
 
-		it("with group BLOG_GROUP.DEV calls devpad.getPost(slug)", async () => {
-			const devpad_post = make_test_post({
-				slug: "dev-article",
-			});
-			providers.devpad.posts = [devpad_post];
+		it("does not return draft, scheduled or archived posts that exist upstream", async () => {
+			const post = { title: "T", content: "c", archived: false, publish_at: "2000-01-01T00:00:00.000Z" };
+			const hidden = [
+				{ ...post, slug: "draft", publish_at: null },
+				{ ...post, slug: "scheduled", publish_at: "2999-01-01T00:00:00.000Z" },
+				{ ...post, slug: "archived", archived: true },
+			];
+			const posts = [{ ...post, slug: "live" }, ...hidden];
+			// Answers any path, so a by-slug lookup would find the hidden post.
+			const devpad = serving_devpad((url) =>
+				url.pathname.endsWith("/blog/posts") ? { posts } : posts.find((p) => url.pathname.endsWith(`/${p.slug}`)),
+			);
+			const http_locals = { ...locals, providers: { ...providers, devpad } };
 
-			const devto_counter = create_call_counter();
-			const devpad_counter = create_call_counter();
-			wrap_provider_with_counter(providers.devto, "getArticle", devto_counter);
-			wrap_provider_with_counter(providers.devpad, "getPost", devpad_counter);
+			expect((await get_blog_post(http_locals, BLOG_GROUP.DEV, "live"))?.slug).toBe("live");
+			const found = await Promise.all(hidden.map((p) => get_blog_post(http_locals, BLOG_GROUP.DEV, p.slug)));
+			expect(found).toEqual([null, null, null]);
+		});
+
+		it("still opens devpad posts when dev.to fails", async () => {
+			providers.devpad.posts = [make_test_post({ slug: "dev-article" })];
+			providers.devto.failures.add("listMyArticles");
 
 			const result = await get_blog_post(locals, BLOG_GROUP.DEV, "dev-article");
 
 			expect(result?.slug).toBe("dev-article");
-			expect(devpad_counter.count).toBe(1);
-			expect(devto_counter.count).toBe(0); // Should NOT call devto
 		});
 
-		it("returns null on provider error", async () => {
-			providers.devpad.failures.add("getPost");
+		it("still opens dev.to posts when devpad fails", async () => {
+			providers.devto.articles = [make_test_post({ group: BLOG_GROUP.DEVTO, slug: "devto-article" })];
+			providers.devpad.failures.add("listPosts");
 
-			const result = await get_blog_post(locals, BLOG_GROUP.DEV, "nonexistent");
+			const result = await get_blog_post(locals, BLOG_GROUP.DEVTO, "devto-article");
 
-			expect(result).toBeNull();
+			expect(result?.slug).toBe("devto-article");
 		});
 
 		it("returns null on invalid group", async () => {

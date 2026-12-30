@@ -14,6 +14,8 @@ const blog_urls = blog_posts.map((post) => `${site}/blog/${post.group}/${post.sl
 const project_urls = projects.map((project) => `${site}/projects/${project.project_id}`);
 
 const BUILD_SHA = process.env.WORKERS_CI_COMMIT_SHA ?? process.env.GITHUB_SHA ?? "dev";
+// Cache keys only. A publish hook rebuilds the same commit, so the SHA alone would not flush.
+const BUILD_ID = `${BUILD_SHA}-${Date.now().toString()}`;
 
 // https://astro.build/config
 export default defineConfig({
@@ -33,6 +35,7 @@ export default defineConfig({
 	vite: {
 		define: {
 			"import.meta.env.BUILD_SHA": JSON.stringify(BUILD_SHA),
+			"import.meta.env.BUILD_ID": JSON.stringify(BUILD_ID),
 		},
 	},
 	site,

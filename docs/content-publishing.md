@@ -8,8 +8,9 @@
 3. Workers Builds rebuilds from `main`, injecting the new commit SHA into
    `BUILD_SHA` at build time (`astro.config.mjs` reads
    `WORKERS_CI_COMMIT_SHA` -> `GITHUB_SHA` -> `'dev'`).
-4. New deploy = new SHA = new cache keys (`https://cache.local/${SHA}/blog`)
-   = effective cache flush.
+4. A hook rebuilds the same commit, so cache keys use `BUILD_ID` (commit SHA
+   plus build time): `https://cache.local/${BUILD_ID}/blog:devpad`. New build = new
+   keys = effective cache flush. Pulse `release` still reports the plain SHA.
 5. First request after deploy populates the new cache; subsequent requests
    hit it.
 
@@ -23,10 +24,10 @@ See `docs/deploy.md` Section 5 for the Deploy Hook URL setup.
 ## What if cache flush is too slow
 
 The Cache API persists across deploys until `max-age` expires.
-SHA-keyed cache keys solve this: a new build can never read old SHA's
+Build-keyed cache keys solve this: a new build can never read an old build's
 entries. Old entries age out via `max-age = 2 * ttl` (default 1200s = 20 min)
 and Cloudflare's eventual eviction.
 
 If a hot-fix is needed faster, manually trigger the Deploy Hook from the
 dashboard (Settings -> Builds -> Deploy Hooks) without committing. Same
-effect: new build -> new SHA -> fresh cache keys.
+effect: new build -> new `BUILD_ID` -> fresh cache keys.

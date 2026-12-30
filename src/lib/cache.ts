@@ -1,6 +1,6 @@
 import { ok, err } from "@devpad/api";
 import type { Result, ProviderError } from "../providers/types";
-import { BUILD_SHA } from "./build-sha";
+import { BUILD_ID } from "./build-sha";
 
 export type CacheCtx = { waitUntil(promise: Promise<unknown>): void };
 
@@ -19,8 +19,12 @@ export type CachedFetchOpts<T> = {
 // stopping the stampede.
 const FAILURE_TTL_SECONDS = 60;
 
+export function cache_url(build_id: string, name: string): string {
+	return `https://cache.local/${build_id}/${name}`;
+}
+
 function build_key(name: string): Request {
-	return new Request(`https://cache.local/${BUILD_SHA}/${name}`);
+	return new Request(cache_url(BUILD_ID, name));
 }
 
 function is_provider_error(data: unknown): data is ProviderError {

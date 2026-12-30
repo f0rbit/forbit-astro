@@ -199,7 +199,7 @@ Points that matter if this path is chosen:
   coherent (nothing conflicts), but it's two independent TTL surfaces to
   reason about instead of one.
 - **Cache key strategy.** Mirror `build_key` in `src/lib/cache.ts` — key on
-  `` `https://cache.local/${BUILD_SHA}/${url.pathname}` `` (or similar) so a
+  `` `https://cache.local/${BUILD_ID}/${url.pathname}` `` (or similar) so a
   deploy busts the full-page cache exactly the way it already busts the
   data cache, rather than serving a stale page shell against a new build's
   assets/markup.

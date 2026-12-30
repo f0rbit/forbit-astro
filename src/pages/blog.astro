@@ -24,8 +24,12 @@ const devto_count = posts.filter((post) => post.group === BLOG_GROUP.DEVTO).leng
 
 export const prerender = false;
 
-// No per-visitor state on this route — safe for the edge to cache briefly.
-Astro.response.headers.set("Cache-Control", "public, s-maxage=300, stale-while-revalidate=86400");
+// No per-visitor state on this route — safe for the edge to cache briefly. An empty
+// list usually means an upstream failed, so it is not stored.
+Astro.response.headers.set(
+	"Cache-Control",
+	posts.length > 0 ? "public, s-maxage=300, stale-while-revalidate=86400" : "no-store",
+);
 ---
 
 <Page
