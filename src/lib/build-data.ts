@@ -11,6 +11,7 @@
  */
 
 import { ApiClient } from "@devpad/api";
+import { is_public_post } from "../providers/devpad";
 
 type BuildPost = { group: string; slug: string };
 type BuildProject = { project_id: string };
@@ -54,15 +55,8 @@ export async function get_build_blog_posts(): Promise<BuildPost[]> {
 			return [];
 		}
 		/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment -- @devpad/api posts.list() response shape untyped here, deferred (lint-adoption scope only) */
-		return (
-			result.value.posts
-				.filter(
-					// oxlint-disable-next-line typescript/no-explicit-any -- see above
-					(p: any) => !p.archived,
-				)
-				// oxlint-disable-next-line typescript/no-explicit-any -- see above
-				.map((p: any) => ({ group: BLOG_GROUP_DEV, slug: p.slug }))
-		);
+		// oxlint-disable-next-line typescript/no-explicit-any -- see above
+		return result.value.posts.filter(is_public_post).map((p: any) => ({ group: BLOG_GROUP_DEV, slug: p.slug }));
 		/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment */
 	} catch (err) {
 		console.warn("[build-data] blog posts fetch threw:", err);

@@ -174,23 +174,10 @@ describe("og endpoint handlers (routing only)", () => {
 		const project = make_test_project({ project_id: "devpad", name: "devpad" });
 		providers.devpad.projects = [project];
 
-		let resolved_project: Project | null = null;
-		const original = providers.devpad.getProject.bind(providers.devpad);
-		providers.devpad.getProject = async (id: string) => {
-			const result = await original(id);
-			if (result.ok) resolved_project = result.value;
-			return result;
-		};
-
-		// Seed cache via list (so project_get takes the cached path)
-		const { get_projects, get_project } = await import("../../src/utils");
-		await get_projects(locals);
+		const { get_project } = await import("../../src/utils");
 		const found = await get_project(locals, "devpad");
 
-		expect(found).toBeDefined();
 		expect(found?.project_id).toBe("devpad");
-		// resolved_project stays null because cached path skips get_project — confirms cache hit
-		expect(resolved_project).toBeNull();
 	});
 
 	it("blog endpoint dispatches DEV group to devpad provider", async () => {
@@ -217,7 +204,6 @@ describe("og endpoint handlers (routing only)", () => {
 
 	it("project endpoint falls back when project not found", async () => {
 		providers.devpad.projects = [];
-		providers.devpad.failures.add("getProject");
 
 		const { get_project } = await import("../../src/utils");
 		const found = await get_project(locals, "nonexistent");
@@ -227,7 +213,7 @@ describe("og endpoint handlers (routing only)", () => {
 	});
 
 	it("blog endpoint falls back when post not found", async () => {
-		providers.devpad.failures.add("getPost");
+		providers.devpad.failures.add("listPosts");
 		const { get_blog_post } = await import("../../src/utils");
 		const found = await get_blog_post(locals, BLOG_GROUP.DEV, "nonexistent");
 		expect(found).toBeNull();

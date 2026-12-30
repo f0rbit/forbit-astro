@@ -1,13 +1,12 @@
 import { ApiClient, ok, err } from "@devpad/api";
+import { isPublished } from "@devpad/api/schema/blog";
 import type { Result, ProviderError } from "./types";
 import { with_timeout, type FetchLike } from "./fetch-timeout";
 import { type Project, type Post, PROJECT_VISIBILITY, BLOG_GROUP } from "../types";
 
 export type DevpadProvider = {
 	listProjects(): Promise<Result<Project[], ProviderError>>;
-	getProject(id: string): Promise<Result<Project, ProviderError>>;
 	listPosts(): Promise<Result<Post[], ProviderError>>;
-	getPost(slug: string): Promise<Result<Post, ProviderError>>;
 };
 
 export type DevpadClientConfig = { base_url: string; api_key: string; fetch_impl?: FetchLike; timeout_ms?: number };
@@ -43,6 +42,13 @@ export function devpad_post_to_local(post: any): Post {
 }
 /* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument */
 
+// @devpad/api types publish_at as a Date but the client does not parse it, so it arrives as a string.
+type PostGate = { archived?: boolean; publish_at?: string | Date | null };
+
+export function is_public_post(post: PostGate): boolean {
+	return !post.archived && isPublished({ publish_at: post.publish_at ? new Date(post.publish_at) : null });
+}
+
 export function to_provider_error(e: { message: string; code?: string }): ProviderError {
 	return { code: e.code ?? "devpad_error", message: e.message };
 }
@@ -60,25 +66,9 @@ export class HttpDevpadProvider implements DevpadProvider {
 		return ok(result.value.filter((p) => p.visibility == PROJECT_VISIBILITY.PUBLIC));
 	}
 
-	async getProject(id: string): Promise<Result<Project, ProviderError>> {
-		const result = await this.client.projects.getByName(id);
-		if (!result.ok) return err(to_provider_error(result.error));
-		return ok(result.value);
-	}
-
 	async listPosts(): Promise<Result<Post[], ProviderError>> {
 		const result = await this.client.blog.posts.list({ status: "published", limit: 100 });
 		if (!result.ok) return err(to_provider_error(result.error));
-		const posts = result.value.posts
-			// oxlint-disable-next-line typescript/no-explicit-any -- @devpad/api posts.list() response shape untyped here, deferred (lint-adoption scope only)
-			.filter((p: any) => !p.archived) // eslint-disable-line @typescript-eslint/no-unsafe-member-access -- see above
-			.map(devpad_post_to_local);
-		return ok(posts);
-	}
-
-	async getPost(slug: string): Promise<Result<Post, ProviderError>> {
-		const result = await this.client.blog.posts.getBySlug(slug);
-		if (!result.ok) return err(to_provider_error(result.error));
-		return ok(devpad_post_to_local(result.value));
+		return ok(result.value.posts.filter(is_public_post).map(devpad_post_to_local));
 	}
 }

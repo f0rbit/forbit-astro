@@ -19,6 +19,7 @@ declare namespace App {
 
 interface ImportMetaEnv {
 	readonly BUILD_SHA: string;
+	readonly BUILD_ID: string;
 }
 
 // Pulse analytics config, injected SSR-side by Page.astro before the side-effect

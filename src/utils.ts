@@ -1,5 +1,5 @@
 import { ok } from "@devpad/api";
-import { type Project, type BlogGroup, BLOG_GROUP, type Post } from "./types";
+import type { Project, BlogGroup, Post } from "./types";
 import { cached_fetch, type CacheCtx } from "./lib/cache";
 import type { AppProviders, ProviderError, Result } from "./providers/types";
 
@@ -63,25 +63,13 @@ export async function get_projects(locals: AppLocals): Promise<Project[]> {
 }
 
 export async function get_blog_posts(locals: AppLocals): Promise<Post[]> {
-	const result = await get_cached(
-		locals,
-		"blog",
-		async () => {
-			const [devto_result, devpad_result] = await Promise.all([
-				locals.providers.devto.listMyArticles(),
-				locals.providers.devpad.listPosts(),
-			]);
-			const devto_posts = devto_result.ok ? devto_result.value : [];
-			const devpad_posts = devpad_result.ok ? devpad_result.value : [];
-			if (!devto_result.ok) console.error("BLOG: devto fetch error", devto_result.error.message);
-			if (!devpad_result.ok) console.error("BLOG: devpad fetch error", devpad_result.error.message);
-			const posts = [...devto_posts, ...devpad_posts];
-			posts.sort((a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime());
-			return { ok: true, value: posts };
-		},
-		TTL_SECONDS.blog,
-	);
-	return result_to_array(result, "BLOG");
+	// Cached per source so one upstream's outage is never stored as a successful, partial list.
+	const [devto, devpad] = await Promise.all([
+		get_cached(locals, "blog:devto", () => locals.providers.devto.listMyArticles(), TTL_SECONDS.blog),
+		get_cached(locals, "blog:devpad", () => locals.providers.devpad.listPosts(), TTL_SECONDS.blog),
+	]);
+	const posts = [...result_to_array(devto, "BLOG_DEVTO"), ...result_to_array(devpad, "BLOG_DEVPAD")];
+	return posts.toSorted((a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime());
 }
 
 export async function fetch_timeline(locals: AppLocals, now_ms: number): Promise<FeedItem[]> {
@@ -99,31 +87,15 @@ export async function fetch_timeline(locals: AppLocals, now_ms: number): Promise
 }
 
 export async function get_project(locals: AppLocals, project_id: string): Promise<Project | null> {
-	const cached = await get_cached(
-		locals,
-		"projects",
-		() => locals.providers.devpad.listProjects(),
-		TTL_SECONDS.projects,
-	);
-	if (cached.ok) {
-		const found = cached.value.find((p) => p.project_id == project_id);
-		if (found) return found;
-	}
-	const direct = await locals.providers.devpad.getProject(project_id);
-	return result_to_value(direct, "FETCH_PROJECT");
+	// The public list is the only source: by-name upstream lookups ignore visibility.
+	const projects = await get_projects(locals);
+	return projects.find((p) => p.project_id === project_id) ?? null;
 }
 
 export async function get_blog_post(locals: AppLocals, group: BlogGroup, slug: string): Promise<Post | null> {
-	if (group == BLOG_GROUP.DEVTO) {
-		const result = await locals.providers.devto.getArticle(slug);
-		return result_to_value(result, "BLOG_POST_DEVTO");
-	}
-	if (group == BLOG_GROUP.DEV) {
-		const result = await locals.providers.devpad.getPost(slug);
-		return result_to_value(result, "BLOG_POST_DEV");
-	}
-	console.error(`Invalid blog group ${group}`);
-	return null;
+	// The public list is the only source: by-slug upstream lookups return drafts and archived posts.
+	const posts = await get_blog_posts(locals);
+	return posts.find((p) => p.group === group && p.slug === slug) ?? null;
 }
 
 export async function get_blog_post_html(

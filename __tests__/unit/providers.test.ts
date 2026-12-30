@@ -138,11 +138,31 @@ describe("HttpDevtoProvider", () => {
 			apiKey: "k",
 			fetch_impl: async () => new Response("nope", { status: 401 }),
 		});
-		const result = await p.getArticle("slug");
+		const result = await p.listMyArticles();
 		expect(result.ok).toBe(false);
 		if (!result.ok) {
 			expect(result.error.code).toBe("fetch_failed");
-			expect(result.error.message).toBe("dev.to https://dev.to/api/articles/forbit/slug returned 401");
+			expect(result.error.message).toBe("dev.to https://dev.to/api/articles/me returned 401");
+		}
+	});
+
+	it("maps body_markdown to content, defaulting to an empty string", async () => {
+		const article = { title: "T", description: "d", published_at: "2024-01-01T00:00:00Z", tag_list: ["ts"] };
+		const p = new HttpDevtoProvider({
+			apiKey: "k",
+			fetch_impl: async () =>
+				ok_json([
+					{ ...article, slug: "with-body", body_markdown: "# Body" },
+					{ ...article, slug: "without-body" },
+				]),
+		});
+
+		const result = await p.listMyArticles();
+
+		expect(result.ok).toBe(true);
+		if (result.ok) {
+			expect(result.value.map((post) => post.content)).toEqual(["# Body", ""]);
+			expect(result.value.map((post) => post.group)).toEqual(["devto", "devto"]);
 		}
 	});
 });
@@ -163,6 +183,40 @@ describe("HttpDevpadProvider", () => {
 		const result = await provider.listProjects();
 		expect(result.ok).toBe(false);
 		expect(seen_signals.length).toBeGreaterThan(0);
+	});
+
+	const serving = (body: unknown) =>
+		new HttpDevpadProvider({
+			base_url: "https://devpad.test.invalid",
+			api_key: "test-api-key-long-enough",
+			fetch_impl: async () => ok_json(body),
+		});
+
+	it("lists only PUBLIC projects", async () => {
+		const visibilities = ["PUBLIC", "PRIVATE", "HIDDEN", "ARCHIVED", "DRAFT", "DELETED"];
+		const provider = serving(visibilities.map((visibility) => ({ project_id: visibility, visibility })));
+
+		const result = await provider.listProjects();
+
+		expect(result.ok).toBe(true);
+		if (result.ok) expect(result.value.map((p) => p.project_id)).toEqual(["PUBLIC"]);
+	});
+
+	it("drops draft, scheduled and archived posts even if devpad returns them", async () => {
+		const post = { title: "T", content: "c", archived: false, publish_at: "2000-01-01T00:00:00.000Z" };
+		const provider = serving({
+			posts: [
+				{ ...post, slug: "live" },
+				{ ...post, slug: "draft", publish_at: null },
+				{ ...post, slug: "scheduled", publish_at: "2999-01-01T00:00:00.000Z" },
+				{ ...post, slug: "archived", archived: true },
+			],
+		});
+
+		const result = await provider.listPosts();
+
+		expect(result.ok).toBe(true);
+		if (result.ok) expect(result.value.map((p) => p.slug)).toEqual(["live"]);
 	});
 });
 

@@ -1,8 +1,22 @@
 import { describe, it, expect, beforeEach, afterEach } from "bun:test";
 import { ok, err } from "@devpad/api";
-import { cached_fetch } from "../../src/lib/cache";
-import { make_fake_cache, make_fake_ctx } from "../helpers";
+import { cached_fetch, cache_url } from "../../src/lib/cache";
+import { BUILD_ID } from "../../src/lib/build-sha";
+import { get_blog_posts } from "../../src/utils";
+import { BLOG_GROUP, type Post } from "../../src/types";
+import { make_fake_cache, make_fake_ctx, make_fake_providers } from "../helpers";
 import type { Result, ProviderError } from "../../src/providers/types";
+
+const make_post = (slug: string, group: string): Post => ({
+	slug,
+	group,
+	title: slug,
+	description: "",
+	published: true,
+	published_at: new Date("2024-01-01").toISOString(),
+	tag_list: [],
+	content: "",
+});
 
 const make_counting_fetcher = <T>(
 	values: T[],
@@ -67,6 +81,22 @@ describe("cached_fetch SWR semantics", () => {
 
 		const hit = await cache.match(new Request("https://cache.local/dev/miss"));
 		expect(hit).toBeDefined();
+	});
+
+	it("cache key contains the build id", async () => {
+		const cache = make_fake_cache();
+		const ctx = make_fake_ctx();
+		const { fetcher } = make_counting_fetcher([["v1"]]);
+
+		const result = await cached_fetch({ cache, ctx, name: "keyed", ttlSeconds: 600, fetcher });
+		expect(result.ok).toBe(true);
+
+		const hit = await cache.match(new Request(cache_url(BUILD_ID, "keyed")));
+		expect(hit).toBeDefined();
+	});
+
+	it("different build ids give different keys for the same name", () => {
+		expect(cache_url("sha-1", "keyed")).not.toBe(cache_url("sha-2", "keyed"));
 	});
 
 	it("cold-fetch failure returns err and is cached briefly", async () => {
@@ -325,5 +355,73 @@ describe("cached_fetch SWR semantics", () => {
 
 		expect(calls_a()).toBe(2);
 		expect(calls_b()).toBe(1);
+	});
+});
+
+describe("get_blog_posts caches each source separately", () => {
+	const real_now = Date.now;
+	let now_ms = 0;
+
+	const advance = (ms: number) => {
+		now_ms += ms;
+	};
+
+	beforeEach(() => {
+		now_ms = 1_700_000_000_000;
+		Date.now = () => now_ms;
+	});
+
+	afterEach(() => {
+		Date.now = real_now;
+	});
+
+	const setup = () => {
+		const providers = make_fake_providers();
+		providers.devto.articles = [make_post("from-devto", BLOG_GROUP.DEVTO)];
+		providers.devpad.posts = [make_post("from-devpad", BLOG_GROUP.DEV)];
+		const ctx = make_fake_ctx();
+		const locals = { providers, cache: make_fake_cache(), ctx };
+		const slugs = async () => {
+			const posts = await get_blog_posts(locals);
+			await Promise.all(ctx.promises);
+			return posts.map((p) => p.slug).toSorted();
+		};
+		return { providers, slugs };
+	};
+
+	it("keeps devpad posts when devpad fails on refresh", async () => {
+		const { providers, slugs } = setup();
+		await slugs();
+		providers.devpad.failures.add("listPosts");
+
+		advance(1801 * 1000);
+		expect(await slugs()).toEqual(["from-devpad", "from-devto"]);
+		expect(await slugs()).toEqual(["from-devpad", "from-devto"]);
+	});
+
+	it("retries a cold devpad failure after the 60s failure window", async () => {
+		const { providers, slugs } = setup();
+		providers.devpad.failures.add("listPosts");
+		expect(await slugs()).toEqual(["from-devto"]);
+		providers.devpad.failures.delete("listPosts");
+
+		advance(59 * 1000);
+		expect(await slugs()).toEqual(["from-devto"]);
+
+		// The first read past the window serves the stored failure and refreshes behind it.
+		advance(2 * 1000);
+		await slugs();
+		expect(await slugs()).toEqual(["from-devpad", "from-devto"]);
+	});
+
+	it("never hides devpad posts while dev.to keeps failing", async () => {
+		const { providers, slugs } = setup();
+		providers.devto.failures.add("listMyArticles");
+		expect(await slugs()).toEqual(["from-devpad"]);
+
+		advance(61 * 1000);
+		expect(await slugs()).toEqual(["from-devpad"]);
+		advance(1801 * 1000);
+		expect(await slugs()).toEqual(["from-devpad"]);
 	});
 });

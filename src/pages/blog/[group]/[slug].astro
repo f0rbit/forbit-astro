@@ -35,8 +35,9 @@ export const prerender = false;
 
 // No per-visitor state on this route (no auth/cookies/personalisation — all
 // data comes from Astro.locals.providers), so the edge can safely cache the
-// response. s-maxage mirrors the blog/blog-html SWR TTL (1800s).
-Astro.response.headers.set("Cache-Control", "public, s-maxage=1800, stale-while-revalidate=86400");
+// response. s-maxage mirrors the blog/blog-html SWR TTL (1800s). A miss is never
+// stored: the post may be about to be published, or the upstream may be down.
+Astro.response.headers.set("Cache-Control", post ? "public, s-maxage=1800, stale-while-revalidate=86400" : "no-store");
 
 const title = post && post.title ? post.title : "Blog Post";
 const canonical = `https://forbit.dev/blog/${group}/${slug}`;
