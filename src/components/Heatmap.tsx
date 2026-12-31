@@ -17,6 +17,8 @@ function reveal(host: HTMLElement, day: string): void {
 	const cell = host.querySelector(`[data-date="${day}"]`);
 	if (!scroller || !cell) return;
 	cell.setAttribute("aria-current", "date");
+	// The library has no selected day: hovering it is what makes the readout name it.
+	cell.dispatchEvent(new MouseEvent("mouseenter"));
 	const box = scroller.getBoundingClientRect();
 	const target = cell.getBoundingClientRect();
 	if (target.left >= box.left && target.right <= box.right) return;
