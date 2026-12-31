@@ -1,0 +1,89 @@
+---
+import { trace_path, type IndexRow } from "../lib/project-weeks";
+import { format_date, plural } from "../lib/time";
+
+type Props = IndexRow;
+
+const { project, recent } = Astro.props;
+const commits = recent?.trace.reduce((sum, count) => sum + count, 0) ?? 0;
+---
+
+<a class="repo" href={`/projects/${project.project_id}`}>
+	<div>
+		<b>{project.name}</b>
+		<p>{recent?.summary ?? project.description}</p>
+	</div>
+	{
+		recent && (
+			<div class="trace">
+				<time datetime={new Date(recent.date).toISOString()}>{format_date(recent.date)}</time>
+				<svg viewBox="0 0 156 32" role="img" aria-label={`${plural(commits, "commit")} in the last 52 weeks`}>
+					<path stroke="var(--border)" d="M0 31H156" />
+					<path stroke="currentColor" stroke-width="2" d={trace_path(recent.trace)} />
+				</svg>
+			</div>
+		)
+	}
+</a>
+
+<style>
+	.repo {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 12rem;
+		gap: var(--space-lg);
+		align-items: center;
+		padding-block: var(--space-lg);
+		border-bottom: var(--rule);
+	}
+	.repo:hover {
+		text-decoration: none;
+	}
+	.repo:hover b {
+		text-decoration: underline;
+	}
+	b {
+		font-size: var(--text-xl);
+		font-weight: 500;
+		letter-spacing: -0.025em;
+	}
+	p {
+		max-width: 56ch;
+		margin-top: var(--space-xs);
+		font-size: var(--text-sm);
+		color: var(--fg-muted);
+	}
+	.repo:has(.trace) :is(b, p) {
+		font: var(--log);
+		letter-spacing: normal;
+	}
+	.repo:has(.trace) b {
+		font-weight: var(--font-semibold);
+	}
+	.trace {
+		display: grid;
+		gap: var(--space-ms);
+		text-align: right;
+	}
+	svg {
+		width: 100%;
+		height: var(--space-xl);
+		color: var(--accent);
+	}
+	@media (max-width: 768px) {
+		.repo {
+			grid-template-columns: minmax(0, 1fr);
+			gap: var(--space-ms);
+			padding-block: var(--space-ml);
+		}
+		.trace {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			text-align: left;
+		}
+		svg {
+			width: 45%;
+			height: var(--space-lg);
+		}
+	}
+</style>

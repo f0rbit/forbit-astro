@@ -1,18 +1,27 @@
 ---
 import Page from "../layouts/Page.astro";
-import Entry from "../components/Entry.astro";
 import Notice from "../components/Notice.astro";
+import ProjectRow from "../components/ProjectRow.astro";
+import { utc_day } from "../lib/activity";
 import { cache_control } from "../lib/http";
 import { NOTICES } from "../lib/notices";
-import { load_projects, type AppLocals } from "../utils";
+import { activity_note, index_rows } from "../lib/project-weeks";
+import { load_activity, load_projects, type AppLocals } from "../utils";
 
-const loaded = await load_projects(Astro.locals as AppLocals);
-const projects = loaded.ok
-	? loaded.value.value.toSorted((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
-	: [];
+const locals = Astro.locals as AppLocals;
+const now = Date.now();
+const [loaded, activity] = await Promise.all([load_projects(locals), load_activity(locals, now)]);
+
+const items = activity.ok ? activity.value.value : [];
+const rows = loaded.ok ? index_rows(loaded.value.value, items, utc_day(now)) : [];
+const recent = rows.filter((row) => row.recent);
+const rest = rows.filter((row) => !row.recent);
 const failed = !loaded.ok;
+const activity_failed = !activity.ok || (!activity.value.complete && items.length === 0);
+const note = activity.ok && !activity_failed ? activity_note(activity.value, now) : "";
+const partial = !activity.ok || !activity.value.complete;
 if (failed) Astro.response.status = 503;
-Astro.response.headers.set("Cache-Control", cache_control(300, { failed }));
+Astro.response.headers.set("Cache-Control", cache_control(300, { failed, partial }));
 ---
 
 <Page
@@ -25,21 +34,41 @@ Astro.response.headers.set("Cache-Control", cache_control(300, { failed }));
 >
 	<header class="page-top spread">
 		<h1 class="display">projects</h1>
-		<a class="text-sm" href="/timeline">all repositories by day →</a>
+		{rows.length > 0 && <a class="small by-day" href="/timeline">all repositories by day →</a>}
 	</header>
 	{failed && <Notice {...NOTICES.projects} />}
-	{!failed && projects.length === 0 && <Notice {...NOTICES.projects_empty} />}
+	{!failed && rows.length === 0 && <Notice {...NOTICES.projects_empty} />}
+	{rows.length > 0 && activity_failed && <Notice {...NOTICES.activity} />}
+	{rows.length > 0 && note && <p class="small">{note}</p>}
 	{
-		projects.length > 0 && (
-			<section class="work">
-				{projects.map((project) => (
-					<Entry
-						href={`/projects/${project.project_id}`}
-						name={project.name}
-						subject={project.description ?? ""}
-					/>
+		recent.length > 0 && (
+			<section>
+				<header class="chapter">
+					<h2>recent work</h2>
+					<small>last commit · 52 weeks</small>
+				</header>
+				{recent.map((row) => (
+					<ProjectRow {...row} />
+				))}
+			</section>
+		)
+	}
+	{
+		rest.length > 0 && (
+			<section class:list={{ block: recent.length > 0 }}>
+				<header class="chapter">
+					<h2>{recent.length > 0 ? "more projects" : "all projects"}</h2>
+				</header>
+				{rest.map((row) => (
+					<ProjectRow {...row} />
 				))}
 			</section>
 		)
 	}
 </Page>
+
+<style>
+	.by-day {
+		text-decoration: underline;
+	}
+</style>

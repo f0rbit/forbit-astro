@@ -1,0 +1,97 @@
+---
+import { read_minutes } from "../lib/markdown";
+import { week_label, week_rows, type Chapter } from "../lib/project-weeks";
+import { format_date, format_date_range, plural } from "../lib/time";
+import type { Post } from "../types";
+import { series_for_post } from "../utils";
+import type { FeedItem } from "../lib/activity";
+
+interface Props {
+	chapters: Chapter[];
+	/** Every loaded post, to number the ones in a series. */
+	posts: Post[];
+}
+
+const { chapters, posts } = Astro.props;
+
+const link = (item: FeedItem) => item.pr?.url ?? item.permalink;
+const message = ({ title, pr }: FeedItem) =>
+	pr ? `${title} (#${pr.number.toString()}, ${plural(pr.commits, "commit")})` : title;
+const post_meta = (post: Post) => {
+	const series = series_for_post(posts, post);
+	const part = series && `${series.number.toString()} of ${series.parts.length.toString()}`;
+	return [part, `${read_minutes(post.content).toString()} min`].filter(Boolean).join(" · ");
+};
+---
+
+{
+	chapters.map((chapter) => {
+		if ("post" in chapter) {
+			const { post } = chapter;
+			return (
+				<article class="chronicle">
+					<time datetime={post.published_at}>{format_date(post.published_at)}</time>
+					<div>
+						<span class="meta">{post_meta(post)}</span>
+						<h3>
+							<a href={`/blog/${post.group}/${post.slug}`}>{post.title} →</a>
+						</h3>
+						{post.description && <p class="opening">{post.description}</p>}
+					</div>
+				</article>
+			);
+		}
+		const { week } = chapter;
+		const { rows, summary } = week_rows(week);
+		const label = week_label(week);
+		return (
+			<article class="chronicle week">
+				<time datetime={week.start}>{format_date_range(week.start, week.end)}</time>
+				<div>
+					{label && <span class="meta">{label}</span>}
+					{week.headline && (
+						<h3>
+							<a href={link(week.headline.item)}>{week.headline.text}</a>
+						</h3>
+					)}
+					{week.supporting.map((line) => (
+						<p>
+							<a href={link(line.item)}>{line.text}</a>
+						</p>
+					))}
+					<details>
+						<summary>{summary}</summary>
+						<div class="raw">
+							{rows.map((item) => (
+								<a href={link(item)}>
+									<span>{item.sha.slice(0, 7)}</span>
+									{message(item)}
+								</a>
+							))}
+						</div>
+					</details>
+				</div>
+			</article>
+		);
+	})
+}
+
+<style>
+	.week :is(.meta, h3, p, summary) {
+		font: var(--log);
+		letter-spacing: normal;
+	}
+	.week h3 {
+		font-size: var(--text-sm);
+		font-weight: var(--font-semibold);
+		line-height: 1.4;
+	}
+	details[open] {
+		margin-top: var(--space-ml);
+		padding: var(--space-md);
+		background: var(--bg-alt);
+	}
+	details[open] summary {
+		margin: 0;
+	}
+</style>
