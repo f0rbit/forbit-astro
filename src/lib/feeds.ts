@@ -1,5 +1,7 @@
+import { ok, err } from "@devpad/api";
+import type { ProviderError, Result } from "../providers/types";
 import type { Post, Project } from "../types";
-import { get_blog_post_html, load_posts, load_projects, type AppLocals } from "../utils";
+import { get_cached, load_posts, load_projects, TTL_SECONDS, type AppLocals } from "../utils";
 import { cache_control } from "./http";
 import { render_markdown } from "./markdown";
 import { absolute_links, rss_xml, sitemap_xml } from "./xml";
@@ -22,24 +24,32 @@ const unavailable = (): Response =>
 		headers: { "Cache-Control": cache_control(0, { failed: true }), "Retry-After": "60" },
 	});
 
-export async function rss_response(locals: AppLocals): Promise<Response> {
+async function build_rss(locals: AppLocals): Promise<Result<string, ProviderError>> {
 	const posts = await load_posts(locals);
-	if (!posts.ok || !posts.value.complete) return unavailable();
+	if (!posts.ok) return posts;
+	if (!posts.value.complete) return err({ code: "partial_list", message: "a post source failed" });
+	// Not through the per-post HTML cache: two subrequests a post would exceed the Workers limit of 50.
 	const items = await Promise.all(
 		posts.value.value.map(async (post) => {
-			const html = await get_blog_post_html(locals, post.group, post.slug, () => render_markdown(post.content));
 			const url = post_url(post);
 			const { title, published_at, description } = post;
-			return { title, url, published_at, description, html: absolute_links(html, url) };
+			const html = absolute_links(await render_markdown(post.content), url);
+			return { title, url, published_at, description, html };
 		}),
 	);
 	const channel = {
-		title: "forbit.dev · writing",
+		title: "forbit · writing",
 		link: `${SITE}/blog`,
-		description: "Tom Materne on software, games & the web.",
+		description: "forbit on software, games & the web.",
 		self: `${SITE}/rss.xml`,
 	};
-	return xml_response(rss_xml(channel, items), "application/rss+xml", 1800);
+	return ok(rss_xml(channel, items));
+}
+
+export async function rss_response(locals: AppLocals): Promise<Response> {
+	const fetcher = () => build_rss(locals);
+	const feed = await get_cached(locals, { name: "rss", ttlSeconds: TTL_SECONDS.blog, fetcher });
+	return feed.ok ? xml_response(feed.value.value, "application/rss+xml", TTL_SECONDS.blog) : unavailable();
 }
 
 export async function sitemap_response(locals: AppLocals): Promise<Response> {

@@ -32,7 +32,7 @@ const child = (node: XmlNode | undefined, name: string) => children(node, name).
 const text_of = (node: XmlNode | undefined, name: string) => child(node, name)?.text;
 
 describe("feeds", () => {
-	const { now } = use_fake_clock();
+	const { now, advance } = use_fake_clock();
 	let providers: ReturnType<typeof make_fake_providers>;
 	let locals: AppLocals;
 
@@ -81,16 +81,58 @@ describe("feeds", () => {
 			expect(bodies[1]).toContain("<strong>body</strong>");
 		});
 
-		it("renders from the same cache as the post page", async () => {
+		it("costs ten cache and provider calls or fewer when cold, however many posts", async () => {
+			providers.devpad.posts = Array.from({ length: 24 }, (_, i) => make_post({ slug: `post-${i.toString()}` }));
+			let calls = 0;
+			const counted = <T>(value: T): T => {
+				calls += 1;
+				return value;
+			};
+			const cache = make_fake_cache();
+			locals.cache = {
+				match: (request: Request) => counted(cache.match(request)),
+				put: (request: Request, response: Response) => counted(cache.put(request, response)),
+			} as unknown as Cache;
+			const list_posts = providers.devpad.listPosts.bind(providers.devpad);
+			const list_articles = providers.devto.listMyArticles.bind(providers.devto);
+			providers.devpad.listPosts = () => counted(list_posts());
+			providers.devto.listMyArticles = () => counted(list_articles());
+
+			expect(await items()).toHaveLength(24);
+			expect(calls).toBeLessThanOrEqual(10);
+
+			calls = 0;
+			expect(await items()).toHaveLength(24);
+			expect(calls).toBe(1);
+		});
+
+		it("keeps the last good feed when a refresh is partial", async () => {
 			providers.devpad.posts = [make_post()];
-			await locals.cache?.put(
-				new Request("https://cache.local/dev/blog-html:dev:hello"),
-				new Response(JSON.stringify("<p>cached</p>"), { headers: { "X-Cached-At": now().toString() } }),
-			);
+			const good = await (await get(rss)).text();
+			// Without their stored copies, the post lists can't paper over the outage.
+			await locals.cache?.delete(new Request("https://cache.local/dev/blog:devto"));
+			await locals.cache?.delete(new Request("https://cache.local/dev/blog:devpad"));
+			providers.devpad.posts.push(make_post({ slug: "two" }));
+			providers.devto.failures.add("listMyArticles");
+			advance(2 * 1800 * 1000 + 1000);
 
-			const [item] = await items();
+			const response = await get(rss);
 
-			expect(text_of(item, "content:encoded")).toBe("<p>cached</p>");
+			expect(response.status).toBe(200);
+			expect(await response.text()).toBe(good);
+		});
+
+		it("never stores a partial feed as a success", async () => {
+			locals.cache = make_fake_cache(now);
+			providers.devpad.posts = [make_post()];
+			providers.devto.failures.add("listMyArticles");
+			expect((await get(rss)).status).toBe(503);
+
+			providers.devto.failures.clear();
+			providers.devto.articles = [make_post({ slug: "back", group: BLOG_GROUP.DEVTO })];
+			advance(61_000);
+
+			expect(await items()).toHaveLength(2);
 		});
 
 		it("is cached at the edge", async () => {

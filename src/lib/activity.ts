@@ -20,9 +20,6 @@ export type FeedCommit = {
 	repo: string;
 	/** Set only on a merged pull request's row, which stands for `pr.commits` commits. */
 	pr?: PullRequest;
-	/** `repo` split in two, for the pages that predate it. */
-	owner: string;
-	project: string;
 };
 
 /** Every feed row is a commit: merged PRs become their merge commit, unmerged PRs are dropped. */
@@ -31,7 +28,7 @@ export type FeedItem = FeedCommit;
 export type HeadlineKind = "release" | "pr" | "feature" | "fix" | "other";
 
 export type Headline = {
-	/** The title without its conventional-commit prefix. */
+	/** The title without its conventional-commit prefix or trailing "(#123)". */
 	text: string;
 	kind: HeadlineKind;
 	scope: string | null;
@@ -48,7 +45,7 @@ export type RepoWeek = {
 	breaking: boolean;
 	/** null when the week is maintenance only: show the commit count instead. */
 	headline: Headline | null;
-	supporting: FeedItem[];
+	supporting: Headline[];
 	/** All of the week's rows, newest first. */
 	rows: FeedItem[];
 };
@@ -57,11 +54,8 @@ export type DayPage = { day: string; total: number; page: number; pages: number;
 
 export type RepoActivity = { repo: string; date: number; week: RepoWeek };
 
-function repo_fields(repo: string): Pick<FeedCommit, "repo" | "owner" | "project"> {
-	const slash = repo.indexOf("/");
-	if (slash === -1) return { repo, owner: "", project: repo };
-	return { repo, owner: repo.slice(0, slash), project: repo.slice(slash + 1) };
-}
+/** The name in "owner/name". */
+export const short_name = (repo: string): string => repo.slice(repo.indexOf("/") + 1);
 
 function commit_from_item(item: TimelineItem): FeedCommit | null {
 	if (item.payload.type !== "commit") return null;
@@ -70,7 +64,7 @@ function commit_from_item(item: TimelineItem): FeedCommit | null {
 		title: item.title,
 		permalink: item.url,
 		sha: item.payload.sha,
-		...repo_fields(item.payload.repo),
+		repo: item.payload.repo,
 	};
 }
 
@@ -86,7 +80,7 @@ function merged_pull_request_from_item(item: TimelineItem): FeedCommit | null {
 		title: item.title,
 		permalink: `https://github.com/${repo}/commit/${sha}`,
 		sha,
-		...repo_fields(repo),
+		repo,
 		pr: { number, url: item.url, commits: Math.max(commit_shas.length, 1) },
 	};
 }
@@ -225,7 +219,8 @@ function parse_title(title: string): Title {
 /** null for maintenance work, which never headlines a week. */
 function headline_for(item: FeedItem): Headline | null {
 	const { type, scope, breaking, text } = parse_title(item.title);
-	const found = (kind: HeadlineKind): Headline => ({ text, kind, scope, breaking, item });
+	const clean = text.replace(/\s*\(#\d+\)$/, "");
+	const found = (kind: HeadlineKind): Headline => ({ text: clean, kind, scope, breaking, item });
 	if (RELEASE.test(item.title)) return found("release");
 	if ((MAINTENANCE.has(type) && !breaking) || item.title.startsWith("Merge ")) return null;
 	if (item.pr) return found("pr");
@@ -233,18 +228,23 @@ function headline_for(item: FeedItem): Headline | null {
 	return found(type === "fix" ? "fix" : "other");
 }
 
+// feat over fix over everything else (-1).
+const type_weight = ({ item }: Headline): number => ["fix", "feat"].indexOf(parse_title(item.title).type);
+
+const by_weight = (a: Headline, b: Headline): number =>
+	Number(b.breaking) - Number(a.breaking) ||
+	RANKS.indexOf(a.kind) - RANKS.indexOf(b.kind) ||
+	type_weight(b) - type_weight(a);
+
 function to_week(start: string, items: FeedItem[], today: string): RepoWeek {
 	const rows = items.toSorted(newest_first);
 	const ranked = rows
 		.map(headline_for)
 		.filter((found) => found !== null)
-		.toSorted((a, b) => RANKS.indexOf(a.kind) - RANKS.indexOf(b.kind));
+		.toSorted(by_weight);
 	const headline = ranked.at(0) ?? null;
-	const rest = ranked.slice(1);
-	const supporting = [
-		...rest.filter((found) => found.kind !== headline?.kind),
-		...rest.filter((found) => found.kind === headline?.kind),
-	];
+	const same_kind = (line: Headline) => Number(line.kind === headline?.kind);
+	const supporting = ranked.slice(1).toSorted((a, b) => same_kind(a) - same_kind(b));
 	const sunday = add_days(start, 6);
 	return {
 		start,
@@ -252,7 +252,7 @@ function to_week(start: string, items: FeedItem[], today: string): RepoWeek {
 		commits: commit_events(rows).length,
 		breaking: rows.some((row) => parse_title(row.title).breaking),
 		headline,
-		supporting: supporting.slice(0, SUPPORTING_LINES).map((found) => found.item),
+		supporting: supporting.slice(0, SUPPORTING_LINES),
 		rows,
 	};
 }
@@ -272,5 +272,5 @@ export function latest_by_repo(items: FeedItem[], today: string): RepoActivity[]
 			const [week] = repo_weeks(rows, today);
 			return { repo: latest.repo, date: latest.date, week };
 		})
-		.toSorted((a, b) => b.date - a.date || repo_fields(a.repo).project.localeCompare(repo_fields(b.repo).project));
+		.toSorted((a, b) => b.date - a.date || short_name(a.repo).localeCompare(short_name(b.repo)));
 }

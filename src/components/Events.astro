@@ -1,5 +1,5 @@
 ---
-import type { FeedItem } from "../lib/activity";
+import { short_name, type FeedItem } from "../lib/activity";
 
 interface Props {
 	commits: FeedItem[];
@@ -11,7 +11,7 @@ const { commits } = Astro.props;
 {
 	commits.map((commit) => (
 		<a data-testid="activity-event" class="event" href={commit.permalink}>
-			<strong>{commit.project}</strong>
+			<strong>{short_name(commit.repo)}</strong>
 			<span class="meta activity-hash">{commit.sha.slice(0, 7)}</span>
 			<span>{commit.title}</span>
 		</a>

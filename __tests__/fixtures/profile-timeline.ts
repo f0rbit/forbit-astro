@@ -174,15 +174,12 @@ export const PROFILE_TIMELINE_RAW: unknown = {
 const ms = (iso: string) => Date.parse(iso);
 
 const github = (repo: string, hash: string, iso: string, title: string, pr?: [number, number]): FeedItem => {
-	const [owner, project] = repo.split("/");
 	return {
 		date: ms(iso),
 		title,
 		permalink: `https://github.com/${repo}/commit/${hash}`,
 		sha: hash,
 		repo,
-		project,
-		owner,
 		...(pr && { pr: { number: pr[0], url: `https://github.com/${repo}/pull/${pr[0].toString()}`, commits: pr[1] } }),
 	};
 };

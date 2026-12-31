@@ -44,8 +44,6 @@ describe("to_feed_items", () => {
 			permalink: `https://github.com/f0rbit/devpad/commit/${"9991".repeat(10)}`,
 			sha: "9991".repeat(10),
 			repo: "f0rbit/devpad",
-			project: "devpad",
-			owner: "f0rbit",
 			pr: { number: 10, url: "https://github.com/f0rbit/devpad/pull/10", commits: 2 },
 		});
 	});
@@ -121,7 +119,6 @@ describe("timeline_since", () => {
 type RowSpec = { repo?: string; sha?: string; pr_commits?: number };
 
 const row = (iso: string, title: string, { repo = "f0rbit/devpad", sha, pr_commits }: RowSpec = {}): FeedItem => {
-	const [owner, project] = repo.split("/");
 	const hash = sha ?? `${iso} ${title}`;
 	return {
 		date: Date.parse(iso),
@@ -129,8 +126,6 @@ const row = (iso: string, title: string, { repo = "f0rbit/devpad", sha, pr_commi
 		sha: hash,
 		permalink: `https://github.com/${repo}/commit/${hash}`,
 		repo,
-		owner,
-		project,
 		...(pr_commits !== undefined && {
 			pr: { number: 1, url: `https://github.com/${repo}/pull/1`, commits: pr_commits },
 		}),
@@ -244,7 +239,7 @@ describe("weeks", () => {
 		});
 	});
 
-	it("headlines release, then merged PR, then feature or breaking change, then fix", () => {
+	it("headlines release, then merged PR, then feature, then fix", () => {
 		const titles = [
 			row("2026-12-24T00:00:00Z", "fix: newest"),
 			row("2026-12-23T00:00:00Z", "feat: feature"),
@@ -260,6 +255,35 @@ describe("weeks", () => {
 		expect(headline(titles)?.text).toBe("1.0");
 	});
 
+	it("headlines a breaking change over an unprefixed PR, with clean text", () => {
+		const week = repo_weeks(
+			[
+				row("2026-12-30T00:00:00Z", "document the light and autotile subpaths and fill the reference TOC (#10)", {
+					pr_commits: 1,
+				}),
+				row("2026-12-29T00:00:00Z", "fix!: turn debug off on deployed pages and release 0.6.0 (#9)"),
+			],
+			"2026-12-30",
+		)[0];
+		expect(week.headline?.text).toBe("turn debug off on deployed pages and release 0.6.0");
+		expect(week.supporting.map((line) => line.text)).toEqual([
+			"document the light and autotile subpaths and fill the reference TOC",
+		]);
+		expect(week.rows[1].title).toEndWith("(#9)");
+	});
+
+	it("prefers feat, then fix, then unprefixed within a rank, before recency", () => {
+		const prs = [
+			row("2026-12-24T00:00:00Z", "tidy the docs site", { pr_commits: 1 }),
+			row("2026-12-23T00:00:00Z", "fix(ui): focus ring", { pr_commits: 1 }),
+			row("2026-12-22T00:00:00Z", "feat: palette", { pr_commits: 1 }),
+		];
+		expect([3, 2].map((count) => headline(prs.slice(0, count))?.text)).toEqual(["palette", "focus ring"]);
+		const breaking = [row("2026-12-24T00:00:00Z", "fix!: newer"), row("2026-12-23T00:00:00Z", "feat!: older")];
+		expect(headline(breaking)?.text).toBe("older");
+		expect(headline([...breaking, row("2026-12-22T00:00:00Z", "release: 2.0")])?.text).toBe("older");
+	});
+
 	it("keeps breaking markers and supports the headline with a different kind of change", () => {
 		const items = [
 			row("2026-12-30T03:00:00Z", "feat!: rebuild the project home"),
@@ -269,7 +293,7 @@ describe("weeks", () => {
 		const week = repo_weeks(items, "2026-12-30")[0];
 		expect(week.breaking).toBe(true);
 		expect(week.headline).toMatchObject({ text: "rebuild the project home", kind: "feature", breaking: true });
-		expect(week.supporting.map((r) => r.title)).toEqual(["fix: make the inbox picker work"]);
+		expect(week.supporting.map((line) => line.text)).toEqual(["make the inbox picker work"]);
 	});
 
 	it("marks a breaking chore and keeps the scope", () => {

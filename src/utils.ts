@@ -5,7 +5,7 @@ import type { AppProviders, ProviderError, Result } from "./providers/types";
 import { RELATED, SERIES } from "./assets/series";
 import { timeline_since, type FeedItem } from "./lib/activity";
 
-const TTL_SECONDS = {
+export const TTL_SECONDS = {
 	projects: 3600,
 	"project-html": 3600,
 	blog: 1800,
@@ -34,7 +34,7 @@ export type PostSeries = {
 
 type Source<T> = Pick<CachedFetchOpts<T>, "name" | "ttlSeconds" | "fetcher" | "replaces">;
 
-async function get_cached<T>(locals: AppLocals, source: Source<T>): Promise<Result<Fetched<T>, ProviderError>> {
+export async function get_cached<T>(locals: AppLocals, source: Source<T>): Promise<Result<Fetched<T>, ProviderError>> {
 	const result = locals.cache
 		? await cached_fetch({ cache: locals.cache, ctx: locals.ctx, ...source })
 		: await source.fetcher().then((r) => (r.ok ? ok(fetched_now(r.value)) : r));
