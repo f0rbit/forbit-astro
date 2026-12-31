@@ -2,15 +2,18 @@
 import Page from "../layouts/Page.astro";
 import Entry from "../components/Entry.astro";
 import Notice from "../components/Notice.astro";
+import { cache_control } from "../lib/http";
 import { read_minutes } from "../lib/markdown";
 import { NOTICES } from "../lib/notices";
-import { get_blog_posts, type AppLocals } from "../utils";
+import { load_posts, type AppLocals } from "../utils";
 
-const posts = await get_blog_posts(Astro.locals as AppLocals);
-// An empty list means an upstream failed, so it is neither indexed nor stored.
-const failed = posts.length === 0;
+const loaded = await load_posts(Astro.locals as AppLocals);
+const posts = loaded.ok ? loaded.value.value : [];
+// Nothing to show while a source is down is a failure, not an empty archive.
+const failed = !loaded.ok || (!loaded.value.complete && posts.length === 0);
 if (failed) Astro.response.status = 503;
-Astro.response.headers.set("Cache-Control", failed ? "no-store" : "public, s-maxage=300, stale-while-revalidate=86400");
+const partial = loaded.ok && !loaded.value.complete;
+Astro.response.headers.set("Cache-Control", cache_control(300, { failed, partial }));
 ---
 
 <Page
@@ -25,10 +28,10 @@ Astro.response.headers.set("Cache-Control", failed ? "no-store" : "public, s-max
 		<h1 class="display">writing</h1>
 		<a class="feed text-sm" href="/rss.xml" type="application/rss+xml">RSS feed</a>
 	</header>
+	{failed && <Notice {...NOTICES.posts} />}
+	{!failed && posts.length === 0 && <Notice {...NOTICES.posts_empty} />}
 	{
-		failed ? (
-			<Notice {...NOTICES.posts} />
-		) : (
+		posts.length > 0 && (
 			<section>
 				{posts.map((post) => (
 					<Entry

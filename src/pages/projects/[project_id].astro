@@ -5,22 +5,19 @@ import Breadcrumb from "../../components/Breadcrumb.astro";
 import Events from "../../components/Events.astro";
 import Notice from "../../components/Notice.astro";
 import { events_for_repo } from "../../lib/activity";
+import { cache_control } from "../../lib/http";
 import { render_markdown } from "../../lib/markdown";
 import { NOTICES } from "../../lib/notices";
-import { fetch_timeline, get_project_html, get_projects, type AppLocals } from "../../utils";
+import { find_public, get_project_html, load_activity, load_projects, type AppLocals } from "../../utils";
 
 const locals = Astro.locals as AppLocals;
 const { project_id } = Astro.params;
 
-// The public list is the only source (see `get_project`); its size separates absent from unavailable.
-const projects = await get_projects(locals);
-const project = projects.find((p) => p.project_id === project_id);
-const unavailable = !project && projects.length === 0;
+// The public list is the only source: by-name upstream lookups ignore visibility.
+const found = find_public(await load_projects(locals), (p) => p.project_id === project_id);
+const project = found.ok ? found.value : undefined;
+const unavailable = !found.ok;
 if (!project) Astro.response.status = unavailable ? 503 : 404;
-Astro.response.headers.set(
-	"Cache-Control",
-	project ? "public, s-maxage=3600, stale-while-revalidate=86400" : "no-store",
-);
 
 const specification = project?.specification;
 const html =
@@ -28,7 +25,10 @@ const html =
 		? await get_project_html(locals, project.project_id, () => render_markdown(specification))
 		: "";
 const repo_url = project?.repo_url;
-const commits = repo_url ? events_for_repo(await fetch_timeline(locals, Date.now()), repo_url).slice(0, 10) : [];
+const activity = repo_url ? await load_activity(locals, Date.now()) : undefined;
+const commits = repo_url && activity?.ok ? events_for_repo(activity.value.value, repo_url).slice(0, 10) : [];
+const partial = activity !== undefined && (!activity.ok || !activity.value.complete);
+Astro.response.headers.set("Cache-Control", cache_control(3600, { failed: !project, partial }));
 
 const missing = unavailable ? NOTICES.projects : NOTICES.not_found;
 const description = project ? (project.description ?? `Project page for ${project.name}`) : missing.text;
@@ -55,6 +55,7 @@ const description = project ? (project.description ?? `Project page for ${projec
 					</nav>
 				</header>
 				{!repo_url && <p class="text-sm text-subtle">No public repository linked.</p>}
+				{activity?.ok === false && <Notice {...NOTICES.activity} />}
 				{commits.length > 0 && (
 					<section class="block">
 						<header class="chapter">

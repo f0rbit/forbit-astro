@@ -21,6 +21,24 @@ export const NOTICES = {
 		link: "back to home →",
 		display: true,
 	},
+	posts_empty: {
+		title: "No posts yet.",
+		text: "Published posts will appear here.",
+		href: "/projects",
+		link: "browse projects →",
+	},
+	projects_empty: {
+		title: "No public projects yet.",
+		text: "Repositories can still appear in the timeline.",
+		href: "/timeline",
+		link: "view timeline →",
+	},
+	activity_empty: {
+		title: "No public activity in the last 365 days.",
+		text: "Only work from public connections appears here.",
+		href: "/projects",
+		link: "browse projects →",
+	},
 	posts: {
 		...unavailable,
 		title: "Posts couldn’t load.",

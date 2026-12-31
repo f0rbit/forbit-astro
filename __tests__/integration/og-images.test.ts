@@ -9,7 +9,7 @@ import {
 	blog_fallback_layout,
 	extract_text,
 } from "../../src/lib/og-image";
-import type { AppLocals } from "../../src/utils";
+import { find_public, load_post_group, load_projects, type AppLocals } from "../../src/utils";
 import { make_fake_cache, make_fake_ctx, make_fake_providers } from "../helpers";
 import type { Project, Post } from "../../src/types";
 import { PROJECT_VISIBILITY, BLOG_GROUP } from "../../src/types";
@@ -39,6 +39,7 @@ function make_test_post(overrides?: Partial<Post>): Post {
 		published_at: new Date("2024-01-01").toISOString(),
 		tag_list: ["typescript", "astro"],
 		content: "",
+		project_ids: [],
 		...overrides,
 	};
 	return post;
@@ -174,49 +175,42 @@ describe("og endpoint handlers (routing only)", () => {
 		const project = make_test_project({ project_id: "devpad", name: "devpad" });
 		providers.devpad.projects = [project];
 
-		const { get_project } = await import("../../src/utils");
-		const found = await get_project(locals, "devpad");
+		const found = find_public(await load_projects(locals), (p) => p.project_id === "devpad");
 
-		expect(found?.project_id).toBe("devpad");
+		expect(found.ok && found.value?.project_id).toBe("devpad");
 	});
 
 	it("blog endpoint dispatches DEV group to devpad provider", async () => {
 		const post = make_test_post({ group: BLOG_GROUP.DEV, slug: "my-post", title: "My Post" });
 		providers.devpad.posts = [post];
 
-		const { get_blog_post } = await import("../../src/utils");
-		const found = await get_blog_post(locals, BLOG_GROUP.DEV, "my-post");
+		const found = find_public(await load_post_group(locals, BLOG_GROUP.DEV), (p) => p.slug === "my-post");
 
-		expect(found).toBeDefined();
-		expect(found?.title).toBe("My Post");
+		expect(found.ok && found.value?.title).toBe("My Post");
 	});
 
 	it("blog endpoint dispatches DEVTO group to devto provider", async () => {
 		const post = make_test_post({ group: BLOG_GROUP.DEVTO, slug: "my-devto", title: "Cross-Posted" });
 		providers.devto.articles = [post];
 
-		const { get_blog_post } = await import("../../src/utils");
-		const found = await get_blog_post(locals, BLOG_GROUP.DEVTO, "my-devto");
+		const found = find_public(await load_post_group(locals, BLOG_GROUP.DEVTO), (p) => p.slug === "my-devto");
 
-		expect(found).toBeDefined();
-		expect(found?.title).toBe("Cross-Posted");
+		expect(found.ok && found.value?.title).toBe("Cross-Posted");
 	});
 
 	it("project endpoint falls back when project not found", async () => {
 		providers.devpad.projects = [];
 
-		const { get_project } = await import("../../src/utils");
-		const found = await get_project(locals, "nonexistent");
-		expect(found).toBeNull();
+		const found = find_public(await load_projects(locals), (p) => p.project_id === "nonexistent");
+		expect(found.ok && found.value).toBeUndefined();
 		// fallback path drives project_fallback_layout
 		expect(extract_text(project_fallback_layout())).toContain("Not Found");
 	});
 
 	it("blog endpoint falls back when post not found", async () => {
 		providers.devpad.failures.add("listPosts");
-		const { get_blog_post } = await import("../../src/utils");
-		const found = await get_blog_post(locals, BLOG_GROUP.DEV, "nonexistent");
-		expect(found).toBeNull();
+		const found = find_public(await load_post_group(locals, BLOG_GROUP.DEV), (p) => p.slug === "nonexistent");
+		expect(found.ok).toBe(false);
 		expect(extract_text(blog_fallback_layout())).toContain("not found");
 	});
 });

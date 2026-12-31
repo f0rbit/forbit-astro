@@ -173,31 +173,31 @@ export const PROFILE_TIMELINE_RAW: unknown = {
 
 const ms = (iso: string) => Date.parse(iso);
 
-const github = (repo: string, hash: string, iso: string, title: string, pr_commits?: number): FeedItem => {
+const github = (repo: string, hash: string, iso: string, title: string, pr?: [number, number]): FeedItem => {
 	const [owner, project] = repo.split("/");
 	return {
-		category: "GITHUB",
 		date: ms(iso),
 		title,
 		permalink: `https://github.com/${repo}/commit/${hash}`,
 		sha: hash,
+		repo,
 		project,
 		owner,
-		...(pr_commits === undefined ? {} : { pr_commits }),
+		...(pr && { pr: { number: pr[0], url: `https://github.com/${repo}/pull/${pr[0].toString()}`, commits: pr[1] } }),
 	};
 };
 
 /** What `to_feed_items` must produce from PROFILE_TIMELINE_RAW: forbit's flat feed (commit rows only), newest first. */
 export const EXPECTED_FEED_ITEMS: FeedItem[] = [
-	github("f0rbit/devpad", sha("9992"), "2026-12-05T11:00:00Z", "fix: grouping", 1),
-	github("f0rbit/devpad", sha("9991"), "2026-12-05T10:00:00Z", "feat: media timeline", 2),
+	github("f0rbit/devpad", sha("9992"), "2026-12-05T11:00:00Z", "fix: grouping", [11, 1]),
+	github("f0rbit/devpad", sha("9991"), "2026-12-05T10:00:00Z", "feat: media timeline", [10, 2]),
 	github("f0rbit/devpad", sha("bbb2"), "2026-12-05T09:00:00Z", "docs: notes"),
 	github("f0rbit/devpad", sha("bbb1"), "2026-12-05T08:00:00Z", "chore: bump"),
 	github("f0rbit/pulse", sha("ccc1"), "2026-12-05T07:00:00Z", "feat: ingest"),
-	github("f0rbit/hackertui", sha("9993"), "2026-12-04T10:00:00Z", "release: multi-source feeds", 1),
+	github("f0rbit/hackertui", sha("9993"), "2026-12-04T10:00:00Z", "release: multi-source feeds", [18, 1]),
 	github("f0rbit/devpad", sha("ddd1"), "2026-12-03T12:00:00Z", "feat: graph"),
 	github("acme/widgets", sha("eee2"), "2026-11-20T15:00:00Z", "feat: knob"),
 	github("acme/widgets", sha("eee1"), "2026-11-20T14:00:00Z", "feat: dial"),
-	github("acme/widgets", sha("aaa6"), "2026-11-20T13:00:00Z", "feat: widgets v1", 2),
+	github("acme/widgets", sha("aaa6"), "2026-11-20T13:00:00Z", "feat: widgets v1", [2, 2]),
 	github("f0rbit/devpad", sha("fff1"), "2026-11-10T11:00:00Z", "init"),
 ];

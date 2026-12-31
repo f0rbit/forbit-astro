@@ -1,6 +1,13 @@
 /// <reference types="astro/client" />
 
+import type { FeedItem } from "./lib/activity";
+
 export type { Project } from "@devpad/api";
+
+export type ActivityWindow = { items: FeedItem[]; complete: boolean; reaches: string /* UTC YYYY-MM-DD */ };
+
+/** `complete: false` means part of the source failed; `fetched_at` is when the oldest part was read (epoch ms). */
+export type Loaded<T> = { value: T; complete: boolean; fetched_at: number };
 
 export const PROJECT_VISIBILITY = {
 	PUBLIC: "PUBLIC",
@@ -68,4 +75,6 @@ export type Post = {
 	published_at: string;
 	tag_list: string[];
 	content: string;
+	/** devpad's internal project ids (`Project.id`), empty for dev.to posts. */
+	project_ids: string[];
 };

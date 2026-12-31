@@ -68,7 +68,7 @@ describe("HttpMediaTimelineProvider", () => {
 		const result = await provider.fetch({ since: "2025-12-06" });
 
 		expect(result.ok).toBe(true);
-		if (result.ok) expect(result.value.data.groups.map((g) => g.date)).toEqual(["2026-12-01", "2026-05-31"]);
+		if (result.ok) expect(result.value).toMatchObject({ complete: true, reaches: "2025-12-06" });
 		expect(seen).toEqual([
 			{ before: null, since: "2025-12-06", limit: String(TIMELINE_PAGE_LIMIT) },
 			{ before: "2026-06-01", since: "2025-12-06", limit: String(TIMELINE_PAGE_LIMIT) },
@@ -95,7 +95,7 @@ describe("HttpMediaTimelineProvider", () => {
 		const result = await provider.fetch({ since: "2025-12-06" });
 
 		expect(result.ok).toBe(true);
-		if (result.ok) expect(result.value.data.groups.map((g) => g.date)).toEqual(["2026-12-01"]);
+		if (result.ok) expect(result.value).toMatchObject({ complete: false, reaches: "2026-06-01" });
 	});
 
 	it("maps a first-page failure to an error", async () => {
@@ -179,6 +179,7 @@ describe("HttpDevtoProvider", () => {
 		if (result.ok) {
 			expect(result.value.map((post) => post.content)).toEqual(["# Body", ""]);
 			expect(result.value.map((post) => post.group)).toEqual(["devto", "devto"]);
+			expect(result.value.map((post) => post.project_ids)).toEqual([[], []]);
 		}
 	});
 });
@@ -233,6 +234,21 @@ describe("HttpDevpadProvider", () => {
 
 		expect(result.ok).toBe(true);
 		if (result.ok) expect(result.value.map((p) => p.slug)).toEqual(["live"]);
+	});
+
+	it("keeps project_ids on posts", async () => {
+		const post = { title: "T", content: "c", archived: false, publish_at: "2000-01-01T00:00:00.000Z" };
+		const provider = serving({
+			posts: [
+				{ ...post, slug: "linked", project_ids: ["project_a"] },
+				{ ...post, slug: "bare" },
+			],
+		});
+
+		const result = await provider.listPosts();
+
+		expect(result.ok).toBe(true);
+		if (result.ok) expect(result.value.map((p) => p.project_ids)).toEqual([["project_a"], []]);
 	});
 });
 

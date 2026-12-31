@@ -1,11 +1,9 @@
-import { ok } from "@devpad/api";
-import type { Project, BlogGroup, Post } from "./types";
-import { cached_fetch, type CacheCtx } from "./lib/cache";
+import { ok, err } from "@devpad/api";
+import { BLOG_GROUP, type ActivityWindow, type BlogGroup, type Loaded, type Post, type Project } from "./types";
+import { cached_fetch, fetched_now, type CacheCtx, type CachedFetchOpts, type Fetched } from "./lib/cache";
 import type { AppProviders, ProviderError, Result } from "./providers/types";
-
-import { timeline_since, to_feed_items, type FeedItem } from "./lib/activity";
-
-const DEFAULT_TTL_SECONDS = 10 * 60; // 10 minutes, fallback for any uncategorised cache name
+import { RELATED, SERIES } from "./assets/series";
+import { timeline_since, type FeedItem } from "./lib/activity";
 
 const TTL_SECONDS = {
 	projects: 3600,
@@ -21,78 +19,140 @@ export type AppLocals = {
 	ctx: CacheCtx;
 };
 
-function result_to_array<T>(result: Result<T[], ProviderError>, name: string): T[] {
-	if (result.ok) return result.value;
-	console.error(`${name}: fetch error`, result.error.message);
-	return [];
+/** `reaches` is the oldest UTC day the activity covers. */
+export type Activity = Loaded<FeedItem[]> & { reaches: string };
+
+export type PostSeries = {
+	name: string;
+	/** The project's URL name. It may not be public: look it up before linking. */
+	project: string;
+	/** Which part the post is, counting from 1. */
+	number: number;
+	/** The public parts in reading order. */
+	parts: { number: number; post: Post }[];
+};
+
+type Source<T> = Pick<CachedFetchOpts<T>, "name" | "ttlSeconds" | "fetcher" | "replaces">;
+
+async function get_cached<T>(locals: AppLocals, source: Source<T>): Promise<Result<Fetched<T>, ProviderError>> {
+	const result = locals.cache
+		? await cached_fetch({ cache: locals.cache, ctx: locals.ctx, ...source })
+		: await source.fetcher().then((r) => (r.ok ? ok(fetched_now(r.value)) : r));
+	if (!result.ok) console.error(`${source.name}: load failed`, result.error.message);
+	return result;
 }
 
-function result_to_value<T>(result: Result<T, ProviderError>, name: string): T | null {
-	if (result.ok) return result.value;
-	console.error(`${name}: fetch error`, result.error.message);
-	return null;
+async function load_list<T>(locals: AppLocals, source: Source<T[]>): Promise<Result<Loaded<T[]>, ProviderError>> {
+	const result = await get_cached(locals, source);
+	return result.ok ? ok({ ...result.value, complete: true }) : result;
 }
 
-async function get_cached<T>(
-	locals: AppLocals,
-	name: string,
-	fetcher: () => Promise<Result<T, ProviderError>>,
-	ttl_seconds: number = DEFAULT_TTL_SECONDS,
-): Promise<Result<T, ProviderError>> {
-	if (!locals.cache) return await fetcher();
-	return await cached_fetch({
-		cache: locals.cache,
-		ctx: locals.ctx,
-		name,
-		ttlSeconds: ttl_seconds,
-		fetcher,
+const newest_first = (posts: Post[]): Post[] =>
+	posts.toSorted((a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime());
+
+export async function load_projects(locals: AppLocals): Promise<Result<Loaded<Project[]>, ProviderError>> {
+	return await load_list(locals, {
+		name: "projects",
+		ttlSeconds: TTL_SECONDS.projects,
+		fetcher: () => locals.providers.devpad.listProjects(),
 	});
 }
 
-export async function get_projects(locals: AppLocals): Promise<Project[]> {
-	const result = await get_cached(
-		locals,
-		"projects",
-		() => locals.providers.devpad.listProjects(),
-		TTL_SECONDS.projects,
-	);
-	return result_to_array(result, "PROJECTS");
-}
+type PostSource = { name: string; list: (providers: AppProviders) => Promise<Result<Post[], ProviderError>> };
 
-export async function get_blog_posts(locals: AppLocals): Promise<Post[]> {
+const POST_SOURCES = new Map<BlogGroup, PostSource>([
+	[BLOG_GROUP.DEVTO, { name: "blog:devto", list: (providers) => providers.devto.listMyArticles() }],
+	[BLOG_GROUP.DEV, { name: "blog:devpad", list: (providers) => providers.devpad.listPosts() }],
+]);
+
+/** One source's posts, so a detail page can tell "no such post" from "its source is down". */
+export async function load_post_group(
+	locals: AppLocals,
+	group: BlogGroup,
+): Promise<Result<Loaded<Post[]>, ProviderError>> {
+	const source = POST_SOURCES.get(group);
+	if (!source) return ok({ ...fetched_now<Post[]>([]), complete: true });
 	// Cached per source so one upstream's outage is never stored as a successful, partial list.
-	const [devto, devpad] = await Promise.all([
-		get_cached(locals, "blog:devto", () => locals.providers.devto.listMyArticles(), TTL_SECONDS.blog),
-		get_cached(locals, "blog:devpad", () => locals.providers.devpad.listPosts(), TTL_SECONDS.blog),
-	]);
-	const posts = [...result_to_array(devto, "BLOG_DEVTO"), ...result_to_array(devpad, "BLOG_DEVPAD")];
-	return posts.toSorted((a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime());
+	return await load_list(locals, {
+		name: source.name,
+		ttlSeconds: TTL_SECONDS.blog,
+		fetcher: () => source.list(locals.providers),
+	});
 }
 
-export async function fetch_timeline(locals: AppLocals, now_ms: number): Promise<FeedItem[]> {
-	const result = await get_cached(
-		locals,
-		"timeline",
-		async () => {
-			const response = await locals.providers.mediaTimeline.fetch({ since: timeline_since(now_ms) });
-			if (!response.ok) return response;
-			return ok(to_feed_items(response.value.data.groups));
-		},
-		TTL_SECONDS.timeline,
-	);
-	return result_to_array(result, "TIMELINE");
+export async function load_posts(locals: AppLocals): Promise<Result<Loaded<Post[]>, ProviderError>> {
+	const results = await Promise.all([...POST_SOURCES.keys()].map((group) => load_post_group(locals, group)));
+	const loaded = results.flatMap((result) => (result.ok ? [result.value] : []));
+	const failed = results.find((result) => !result.ok);
+	if (failed && loaded.length === 0) return failed;
+	return ok({
+		value: newest_first(loaded.flatMap((source) => source.value)),
+		complete: !failed,
+		fetched_at: Math.min(...loaded.map((source) => source.fetched_at)),
+	});
 }
 
-export async function get_project(locals: AppLocals, project_id: string): Promise<Project | null> {
-	// The public list is the only source: by-name upstream lookups ignore visibility.
-	const projects = await get_projects(locals);
-	return projects.find((p) => p.project_id === project_id) ?? null;
+export async function load_activity(locals: AppLocals, now_ms: number): Promise<Result<Activity, ProviderError>> {
+	const result = await get_cached<ActivityWindow>(locals, {
+		name: "timeline",
+		ttlSeconds: TTL_SECONDS.timeline,
+		fetcher: () => locals.providers.mediaTimeline.fetch({ since: timeline_since(now_ms) }),
+		// A refresh that lost a later page is a partial failure: keep the whole window we had.
+		replaces: (next, stored) => next.complete || !stored.complete,
+	});
+	if (!result.ok) return result;
+	const { value, fetched_at } = result.value;
+	return ok({ value: value.items, complete: value.complete, reaches: value.reaches, fetched_at });
 }
 
-export async function get_blog_post(locals: AppLocals, group: BlogGroup, slug: string): Promise<Post | null> {
-	// The public list is the only source: by-slug upstream lookups return drafts and archived posts.
-	const posts = await get_blog_posts(locals);
-	return posts.find((p) => p.group === group && p.slug === slug) ?? null;
+/** `ok(undefined)` means absent; `err` means the list that would hold the item couldn't load. */
+export function find_public<T>(
+	loaded: Result<Loaded<T[]>, ProviderError>,
+	match: (item: T) => boolean,
+): Result<T | undefined, ProviderError> {
+	if (!loaded.ok) return loaded;
+	const found = loaded.value.value.find(match);
+	if (found === undefined && !loaded.value.complete) {
+		return err({ code: "partial_list", message: "not found in a partially loaded list" });
+	}
+	return ok(found);
+}
+
+export function posts_for_project(posts: Post[], project: Pick<Project, "id" | "project_id">): Post[] {
+	const slugs = new Set(SERIES.filter((series) => series.project === project.project_id).flatMap((s) => s.slugs));
+	const authored = (post: Post) =>
+		post.group === BLOG_GROUP.DEV && (slugs.has(post.slug) || RELATED[post.slug] === project.project_id);
+	return newest_first(posts.filter((post) => post.project_ids.includes(project.id) || authored(post)));
+}
+
+/** The public projects a post belongs to: the inverse of `posts_for_project`. */
+export function project_for_post(projects: Project[], post: Post): Project[] {
+	return projects.filter((project) => posts_for_project([post], project).length > 0);
+}
+
+export function series_for_post(posts: Post[], post: Post): PostSeries | undefined {
+	if (post.group !== BLOG_GROUP.DEV) return undefined;
+	const series = SERIES.find((s) => s.slugs.includes(post.slug));
+	if (!series) return undefined;
+	const parts = series.slugs.flatMap((slug, index) => {
+		const part = posts.find((p) => p.group === BLOG_GROUP.DEV && p.slug === slug);
+		return part ? [{ number: index + 1, post: part }] : [];
+	});
+	return { name: series.name, project: series.project, number: series.slugs.indexOf(post.slug) + 1, parts };
+}
+
+async function cached_html(
+	locals: AppLocals,
+	name: string,
+	ttl_seconds: number,
+	render: () => Promise<string>,
+): Promise<string> {
+	const result = await get_cached<string>(locals, {
+		name,
+		ttlSeconds: ttl_seconds,
+		fetcher: async () => ok(await render()),
+	});
+	return result.ok ? result.value.value : await render();
 }
 
 export async function get_blog_post_html(
@@ -101,13 +161,7 @@ export async function get_blog_post_html(
 	slug: string,
 	render: () => Promise<string>,
 ): Promise<string> {
-	const result = await get_cached<string>(
-		locals,
-		`blog-html:${group}:${slug}`,
-		async () => ok(await render()),
-		TTL_SECONDS["blog-html"],
-	);
-	return result_to_value(result, "BLOG_POST_HTML") ?? "";
+	return await cached_html(locals, `blog-html:${group}:${slug}`, TTL_SECONDS["blog-html"], render);
 }
 
 export async function get_project_html(
@@ -115,11 +169,5 @@ export async function get_project_html(
 	project_id: string,
 	render: () => Promise<string>,
 ): Promise<string> {
-	const result = await get_cached<string>(
-		locals,
-		`project-html:${project_id}`,
-		async () => ok(await render()),
-		TTL_SECONDS["project-html"],
-	);
-	return result_to_value(result, "PROJECT_HTML") ?? "";
+	return await cached_html(locals, `project-html:${project_id}`, TTL_SECONDS["project-html"], render);
 }

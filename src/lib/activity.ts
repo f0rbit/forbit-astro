@@ -4,39 +4,73 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** How far back forbit asks devpad for activity: a year of public history. */
 export const TIMELINE_WINDOW_DAYS = 365;
+export const DAY_PAGE_ROWS = 25;
+export const TRACE_WEEKS = 52;
+const SUPPORTING_LINES = 1;
+
+export type PullRequest = { number: number; url: string; commits: number };
 
 export type FeedCommit = {
-	category: "GITHUB";
-	date: number;
+	sha: string;
 	title: string;
 	permalink: string;
-	sha: string;
-	project: string;
+	/** Epoch ms. */
+	date: number;
+	/** "owner/name" */
+	repo: string;
+	/** Set only on a merged pull request's row, which stands for `pr.commits` commits. */
+	pr?: PullRequest;
+	/** `repo` split in two, for the pages that predate it. */
 	owner: string;
-	/** Set only on a merged pull request's row: how many commits it stands for in the heatmap/stats. */
-	pr_commits?: number;
+	project: string;
 };
 
 /** Every feed row is a commit: merged PRs become their merge commit, unmerged PRs are dropped. */
 export type FeedItem = FeedCommit;
 
-type RepoName = { owner: string; project: string };
+export type HeadlineKind = "release" | "pr" | "feature" | "fix" | "other";
 
-function split_repo(repo: string): RepoName {
+export type Headline = {
+	/** The title without its conventional-commit prefix. */
+	text: string;
+	kind: HeadlineKind;
+	scope: string | null;
+	breaking: boolean;
+	item: FeedItem;
+};
+
+export type RepoWeek = {
+	/** Monday, UTC YYYY-MM-DD. */
+	start: string;
+	/** Sunday, or `today` for the running week. */
+	end: string;
+	commits: number;
+	breaking: boolean;
+	/** null when the week is maintenance only: show the commit count instead. */
+	headline: Headline | null;
+	supporting: FeedItem[];
+	/** All of the week's rows, newest first. */
+	rows: FeedItem[];
+};
+
+export type DayPage = { day: string; total: number; page: number; pages: number; rows: FeedItem[] };
+
+export type RepoActivity = { repo: string; date: number; week: RepoWeek };
+
+function repo_fields(repo: string): Pick<FeedCommit, "repo" | "owner" | "project"> {
 	const slash = repo.indexOf("/");
-	if (slash === -1) return { owner: "", project: repo };
-	return { owner: repo.slice(0, slash), project: repo.slice(slash + 1) };
+	if (slash === -1) return { repo, owner: "", project: repo };
+	return { repo, owner: repo.slice(0, slash), project: repo.slice(slash + 1) };
 }
 
 function commit_from_item(item: TimelineItem): FeedCommit | null {
 	if (item.payload.type !== "commit") return null;
 	return {
-		category: "GITHUB",
 		date: Date.parse(item.timestamp),
 		title: item.title,
 		permalink: item.url,
 		sha: item.payload.sha,
-		...split_repo(item.payload.repo),
+		...repo_fields(item.payload.repo),
 	};
 }
 
@@ -44,17 +78,16 @@ function commit_from_item(item: TimelineItem): FeedCommit | null {
 // PR is the only trace of that main-branch commit: render it as that commit, like the old feed did.
 function merged_pull_request_from_item(item: TimelineItem): FeedCommit | null {
 	if (item.payload.type !== "pull_request" || item.payload.state !== "merged") return null;
-	const { repo, merge_commit_sha, commit_shas } = item.payload;
+	const { repo, number, merge_commit_sha, commit_shas } = item.payload;
 	const sha = merge_commit_sha ?? commit_shas.at(-1);
 	if (!sha) return null;
 	return {
-		category: "GITHUB",
 		date: Date.parse(item.timestamp),
 		title: item.title,
 		permalink: `https://github.com/${repo}/commit/${sha}`,
 		sha,
-		...split_repo(repo),
-		pr_commits: Math.max(commit_shas.length, 1),
+		...repo_fields(repo),
+		pr: { number, url: item.url, commits: Math.max(commit_shas.length, 1) },
 	};
 }
 
@@ -70,11 +103,13 @@ function items_from_entry(entry: TimelineItem | CommitGroup): FeedItem[] {
 function dedupe_by_sha(items: FeedItem[]): FeedItem[] {
 	const by_sha = items.reduce<Map<string, FeedItem>>((seen, item) => {
 		const kept = seen.get(item.sha);
-		if (!kept || (kept.pr_commits === undefined && item.pr_commits !== undefined)) seen.set(item.sha, item);
+		if (!kept || (!kept.pr && item.pr)) seen.set(item.sha, item);
 		return seen;
 	}, new Map());
 	return [...by_sha.values()];
 }
+
+const newest_first = (a: FeedItem, b: FeedItem): number => b.date - a.date || a.sha.localeCompare(b.sha);
 
 /**
  * Flattens devpad's date/commit groups back into forbit's flat feed shape, newest first.
@@ -83,25 +118,159 @@ function dedupe_by_sha(items: FeedItem[]): FeedItem[] {
  * non-GitHub item types (posts, videos, ...) are dropped. Rows are unique by sha.
  */
 export function to_feed_items(groups: DateGroup[]): FeedItem[] {
-	return dedupe_by_sha(groups.flatMap((group) => group.items.flatMap(items_from_entry))).toSorted(
-		(a, b) => b.date - a.date,
-	);
+	return dedupe_by_sha(groups.flatMap((group) => group.items.flatMap(items_from_entry))).toSorted(newest_first);
 }
 
 /**
- * One entry per counted commit. Drives the heatmap and stats: a merged PR counts its own commits
+ * One entry per counted commit. Every total goes through this: a merged PR counts its own commits
  * (at least one, never the merge commit on top) on the PR's date.
  */
 export function commit_events(items: FeedItem[]): FeedCommit[] {
-	return items.flatMap((item) => Array.from({ length: item.pr_commits ?? 1 }, () => item));
+	return items.flatMap((item) => Array.from({ length: item.pr?.commits ?? 1 }, () => item));
+}
+
+/** The UTC YYYY-MM-DD of an epoch ms timestamp. */
+export function utc_day(ms: number): string {
+	return new Date(ms).toISOString().slice(0, 10);
 }
 
 /** devpad's `since` is an inclusive UTC YYYY-MM-DD. */
 export function timeline_since(now_ms: number): string {
-	return new Date(now_ms - TIMELINE_WINDOW_DAYS * DAY_MS).toISOString().slice(0, 10);
+	return utc_day(now_ms - TIMELINE_WINDOW_DAYS * DAY_MS);
 }
 
-/** The project page shows only commits whose permalink points into the project's repo. */
+const add_days = (day: string, days: number): string => utc_day(Date.parse(day) + days * DAY_MS);
+
+const monday_of = (day: string): string => add_days(day, -((new Date(day).getUTCDay() + 6) % 7));
+
+/** A GitHub URL or "owner/name" as lower-case "owner/name"; null for anything else. */
+export function repo_name(repo_url: string): string | null {
+	const match =
+		/^(?:(?:https?:\/\/|git@)?(?:www\.)?github\.com[/:])?([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:[/?#].*)?$/i.exec(
+			repo_url.trim(),
+		);
+	return match ? `${match[1]}/${match[2]}`.toLowerCase() : null;
+}
+
 export function events_for_repo(items: FeedItem[], repo_url: string): FeedItem[] {
-	return items.filter((item) => item.permalink.includes(repo_url));
+	const name = repo_name(repo_url);
+	return items.filter((item) => item.repo.toLowerCase() === name);
+}
+
+function group_by(items: FeedItem[], key: (item: FeedItem) => string): Map<string, FeedItem[]> {
+	return items.reduce<Map<string, FeedItem[]>>((groups, item) => {
+		const name = key(item);
+		const group = groups.get(name);
+		if (group) group.push(item);
+		else groups.set(name, [item]);
+		return groups;
+	}, new Map());
+}
+
+function count_by(items: FeedItem[], key: (item: FeedItem) => string): Map<string, number> {
+	return new Map([...group_by(commit_events(items), key)].map(([name, events]) => [name, events.length]));
+}
+
+/** Commits per UTC day. Days without commits are absent. */
+export function daily_counts(items: FeedItem[]): Record<string, number> {
+	return Object.fromEntries(count_by(items, (item) => utc_day(item.date)));
+}
+
+export function latest_active_day(items: FeedItem[]): string | null {
+	const latest = items.toSorted(newest_first).at(0);
+	return latest ? utc_day(latest.date) : null;
+}
+
+/**
+ * One page of a day's rows. `total` counts commits, pages count rows.
+ * A quiet day is page 1 of 1 with no rows; null means the page doesn't exist.
+ */
+export function day_page(items: FeedItem[], day: string, page = 1): DayPage | null {
+	const rows = items.filter((item) => utc_day(item.date) === day).toSorted(newest_first);
+	const pages = Math.max(1, Math.ceil(rows.length / DAY_PAGE_ROWS));
+	if (!Number.isInteger(page) || page < 1 || page > pages) return null;
+	return {
+		day,
+		total: commit_events(rows).length,
+		page,
+		pages,
+		rows: rows.slice((page - 1) * DAY_PAGE_ROWS, page * DAY_PAGE_ROWS),
+	};
+}
+
+/** Commits per Monday-UTC week, oldest first, ending with the week of `today`. */
+export function weekly_trace(items: FeedItem[], today: string): number[] {
+	const counts = count_by(items, (item) => monday_of(utc_day(item.date)));
+	const last = monday_of(today);
+	return Array.from(
+		{ length: TRACE_WEEKS },
+		(_, index) => counts.get(add_days(last, (index - TRACE_WEEKS + 1) * 7)) ?? 0,
+	);
+}
+
+type Title = { type: string; scope: string | null; breaking: boolean; text: string };
+
+const MAINTENANCE = new Set(["build", "chore", "ci", "deps", "docs", "refactor", "style", "test"]);
+const PREFIXES = new Set([...MAINTENANCE, "feat", "fix", "perf", "release"]);
+const RANKS: HeadlineKind[] = ["release", "pr", "feature", "fix", "other"];
+const RELEASE = /^(?:release\b|chore\(release\)|chore: release\b|v?\d+\.\d+\.\d+$)/i;
+
+function parse_title(title: string): Title {
+	const match = /^([a-z]+)(?:\(([^)]*)\))?(!)?:\s*(.+)$/i.exec(title);
+	const type = match?.[1].toLowerCase() ?? "";
+	if (!match || !PREFIXES.has(type)) return { type: "", scope: null, breaking: false, text: title };
+	return { type, scope: match.at(2) ?? null, breaking: match.at(3) === "!", text: match[4] };
+}
+
+/** null for maintenance work, which never headlines a week. */
+function headline_for(item: FeedItem): Headline | null {
+	const { type, scope, breaking, text } = parse_title(item.title);
+	const found = (kind: HeadlineKind): Headline => ({ text, kind, scope, breaking, item });
+	if (RELEASE.test(item.title)) return found("release");
+	if ((MAINTENANCE.has(type) && !breaking) || item.title.startsWith("Merge ")) return null;
+	if (item.pr) return found("pr");
+	if (type === "feat" || breaking) return found("feature");
+	return found(type === "fix" ? "fix" : "other");
+}
+
+function to_week(start: string, items: FeedItem[], today: string): RepoWeek {
+	const rows = items.toSorted(newest_first);
+	const ranked = rows
+		.map(headline_for)
+		.filter((found) => found !== null)
+		.toSorted((a, b) => RANKS.indexOf(a.kind) - RANKS.indexOf(b.kind));
+	const headline = ranked.at(0) ?? null;
+	const rest = ranked.slice(1);
+	const supporting = [
+		...rest.filter((found) => found.kind !== headline?.kind),
+		...rest.filter((found) => found.kind === headline?.kind),
+	];
+	const sunday = add_days(start, 6);
+	return {
+		start,
+		end: sunday < today ? sunday : today,
+		commits: commit_events(rows).length,
+		breaking: rows.some((row) => parse_title(row.title).breaking),
+		headline,
+		supporting: supporting.slice(0, SUPPORTING_LINES).map((found) => found.item),
+		rows,
+	};
+}
+
+/** The active Monday-UTC weeks, newest first. Pass one repo's items. */
+export function repo_weeks(items: FeedItem[], today: string): RepoWeek[] {
+	return [...group_by(items, (item) => monday_of(utc_day(item.date)))]
+		.toSorted(([a], [b]) => b.localeCompare(a))
+		.map(([start, rows]) => to_week(start, rows, today));
+}
+
+/** Each repo's latest active week, most recently active first, ties by repo name. */
+export function latest_by_repo(items: FeedItem[], today: string): RepoActivity[] {
+	return [...group_by(items, (item) => item.repo.toLowerCase()).values()]
+		.map((rows) => {
+			const [latest] = rows.toSorted(newest_first);
+			const [week] = repo_weeks(rows, today);
+			return { repo: latest.repo, date: latest.date, week };
+		})
+		.toSorted((a, b) => b.date - a.date || repo_fields(a.repo).project.localeCompare(repo_fields(b.repo).project));
 }

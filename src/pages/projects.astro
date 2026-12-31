@@ -2,16 +2,17 @@
 import Page from "../layouts/Page.astro";
 import Entry from "../components/Entry.astro";
 import Notice from "../components/Notice.astro";
+import { cache_control } from "../lib/http";
 import { NOTICES } from "../lib/notices";
-import { get_projects, type AppLocals } from "../utils";
+import { load_projects, type AppLocals } from "../utils";
 
-const projects = (await get_projects(Astro.locals as AppLocals)).toSorted(
-	(a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime(),
-);
-// An empty list means the upstream failed, so it is neither indexed nor stored.
-const failed = projects.length === 0;
+const loaded = await load_projects(Astro.locals as AppLocals);
+const projects = loaded.ok
+	? loaded.value.value.toSorted((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
+	: [];
+const failed = !loaded.ok;
 if (failed) Astro.response.status = 503;
-Astro.response.headers.set("Cache-Control", failed ? "no-store" : "public, s-maxage=300, stale-while-revalidate=86400");
+Astro.response.headers.set("Cache-Control", cache_control(300, { failed }));
 ---
 
 <Page
@@ -26,10 +27,10 @@ Astro.response.headers.set("Cache-Control", failed ? "no-store" : "public, s-max
 		<h1 class="display">projects</h1>
 		<a class="text-sm" href="/timeline">all repositories by day →</a>
 	</header>
+	{failed && <Notice {...NOTICES.projects} />}
+	{!failed && projects.length === 0 && <Notice {...NOTICES.projects_empty} />}
 	{
-		failed ? (
-			<Notice {...NOTICES.projects} />
-		) : (
+		projects.length > 0 && (
 			<section class="work">
 				{projects.map((project) => (
 					<Entry

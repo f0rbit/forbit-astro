@@ -2,19 +2,34 @@
 import Page from "../layouts/Page.astro";
 import Entry from "../components/Entry.astro";
 import Events from "../components/Events.astro";
+import Notice from "../components/Notice.astro";
+import { cache_control } from "../lib/http";
 import { website_json_ld } from "../lib/json-ld";
 import { read_minutes } from "../lib/markdown";
-import { fetch_timeline, get_blog_posts, get_projects, type AppLocals } from "../utils";
+import { NOTICES } from "../lib/notices";
+import { load_activity, load_posts, load_projects, type AppLocals } from "../utils";
 
 const locals = Astro.locals as AppLocals;
-const [posts, projects, activity] = await Promise.all([
-	get_blog_posts(locals),
-	get_projects(locals),
-	fetch_timeline(locals, Date.now()),
+const [loaded_posts, loaded_projects, loaded_activity] = await Promise.all([
+	load_posts(locals),
+	load_projects(locals),
+	load_activity(locals, Date.now()),
 ]);
 
+const posts = loaded_posts.ok ? loaded_posts.value.value : [];
+const activity = loaded_activity.ok ? loaded_activity.value.value : [];
+const posts_failed = !loaded_posts.ok || (!loaded_posts.value.complete && posts.length === 0);
+const activity_failed = !loaded_activity.ok || (!loaded_activity.value.complete && activity.length === 0);
+
+const partial = [loaded_posts, loaded_projects, loaded_activity].some(
+	(loaded) => !loaded.ok || !loaded.value.complete,
+);
+Astro.response.headers.set("Cache-Control", cache_control(300, { partial }));
+
 const FEATURED = ["devpad", "gm-server", "runbook", "dungeon-generator"];
-const featured = projects.filter((project) => FEATURED.includes(project.project_id));
+const featured = loaded_projects.ok
+	? loaded_projects.value.value.filter((project) => FEATURED.includes(project.project_id))
+	: [];
 ---
 
 <Page
@@ -30,6 +45,7 @@ const featured = projects.filter((project) => FEATURED.includes(project.project_
 			<a href="/about">Software engineer</a> in Brisbane. I build developer tools, games &amp; the web.
 		</p>
 	</header>
+	{posts_failed && <Notice {...NOTICES.posts} />}
 	{
 		posts.length > 0 && (
 			<section>
@@ -48,6 +64,7 @@ const featured = projects.filter((project) => FEATURED.includes(project.project_
 			</section>
 		)
 	}
+	{!loaded_projects.ok && <Notice {...NOTICES.projects} />}
 	{
 		featured.length > 0 && (
 			<section class="block work">
@@ -65,6 +82,7 @@ const featured = projects.filter((project) => FEATURED.includes(project.project_
 			</section>
 		)
 	}
+	{activity_failed && <Notice {...NOTICES.activity} />}
 	{
 		activity.length > 0 && (
 			<section class="block">

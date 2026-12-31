@@ -1,7 +1,8 @@
 import { ok, err } from "@devpad/api";
 import type { ProfileTimelineResponse } from "@devpad/api";
 import type { Result, ProviderError } from "./types";
-import type { MediaTimelineParams, MediaTimelineProvider } from "./media-timeline";
+import type { ActivityWindow } from "../types";
+import { to_window, type MediaTimelineParams, type MediaTimelineProvider } from "./media-timeline";
 
 export class InMemoryMediaTimelineProvider implements MediaTimelineProvider {
 	response: ProfileTimelineResponse = {
@@ -18,9 +19,9 @@ export class InMemoryMediaTimelineProvider implements MediaTimelineProvider {
 	calls: MediaTimelineParams[] = [];
 	failures: Set<string> = new Set();
 
-	async fetch(params: MediaTimelineParams): Promise<Result<ProfileTimelineResponse, ProviderError>> {
+	async fetch(params: MediaTimelineParams): Promise<Result<ActivityWindow, ProviderError>> {
 		this.calls.push(params);
 		if (this.failures.has("fetch")) return err({ code: "forced_failure", message: "fetch forced failure" });
-		return ok(this.response);
+		return ok(to_window(params.since, this.response.meta, this.response.data.groups));
 	}
 }

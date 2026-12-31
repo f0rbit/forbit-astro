@@ -39,6 +39,7 @@ function devto_article_to_post(article: DevtoArticle): Post {
 		published_at: article.published_at,
 		tag_list: article.tag_list ?? [],
 		content: article.body_markdown ?? "",
+		project_ids: [],
 	};
 }
 

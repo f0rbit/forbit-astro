@@ -12,12 +12,23 @@ export type CachedFetchOpts<T> = {
 	fetcher: () => Promise<Result<T, ProviderError>>;
 	/** How long a failed fetch is served from cache before retrying. Default 60s. */
 	failureTtlSeconds?: number;
+	/** Whether a refreshed value may overwrite the stored one. A refusal counts as a failed refresh. */
+	replaces?: (next: T, stored: T) => boolean;
 };
+
+export type Fetched<T> = { value: T; fetched_at: number };
+
+export const fetched_now = <T>(value: T): Fetched<T> => ({ value, fetched_at: Date.now() });
 
 // Without this, a dead upstream would be re-hit on every request; the short
 // window keeps degradation visible (the stored error is re-served) while
 // stopping the stampede.
 const FAILURE_TTL_SECONDS = 60;
+
+// Successes outlive their TTL by a long way, so an outage can still be served the last good copy.
+const KEEP_SECONDS = 24 * 60 * 60;
+
+type Entry = { response: Response; age_seconds: number; fetched_at: number; failed: boolean };
 
 export function cache_url(build_id: string, name: string): string {
 	return `https://cache.local/${build_id}/${name}`;
@@ -39,65 +50,105 @@ function failure_ttl(opts: { failureTtlSeconds?: number }): number {
 	return opts.failureTtlSeconds ?? FAILURE_TTL_SECONDS;
 }
 
-// `store_failure: false` is for refreshing a stale SUCCESS: a failed refresh must not overwrite good data.
+async function read_entry(cache: Cache, key: Request): Promise<Entry | undefined> {
+	const response = await cache.match(key);
+	if (!response) return undefined;
+	const fetched_at = Number(response.headers.get("X-Cached-At") ?? 0);
+	const age_seconds = (Date.now() - fetched_at) / 1000;
+	return { response, age_seconds, fetched_at, failed: response.headers.get("X-Cache-Failure") === "1" };
+}
+
+async function store(
+	cache: Cache,
+	key: Request,
+	body: unknown,
+	max_age: number,
+	headers: Record<string, string>,
+): Promise<void> {
+	const response = new Response(JSON.stringify(body), {
+		headers: {
+			"Content-Type": "application/json",
+			"Cache-Control": `public, max-age=${max_age.toString()}`,
+			...headers,
+		},
+	});
+	await cache.put(key, response);
+}
+
+// `stored` is the success being refreshed, if any: a failed refresh must not overwrite good data.
 async function refresh_and_store<T>(
 	opts: CachedFetchOpts<T>,
 	key: Request,
-	store_failure: boolean,
-): Promise<Result<T, ProviderError>> {
+	stored?: { value: T },
+): Promise<Result<Fetched<T>, ProviderError>> {
 	const result = await opts.fetcher();
+	const fetched_at = Date.now();
+	if (result.ok && stored && opts.replaces && !opts.replaces(result.value, stored.value)) {
+		return err({ code: "worse_refresh", message: "refresh returned less than the stored copy" });
+	}
 	if (!result.ok) {
-		if (!store_failure) return result;
-		const response = new Response(JSON.stringify(result.error), {
-			headers: {
-				"Content-Type": "application/json",
-				"Cache-Control": `public, max-age=${failure_ttl(opts).toString()}`,
-				"X-Cached-At": Date.now().toString(),
+		if (!stored) {
+			await store(opts.cache, key, result.error, failure_ttl(opts), {
+				"X-Cached-At": fetched_at.toString(),
 				"X-Cache-Failure": "1",
-			},
-		});
-		await opts.cache.put(key, response);
+			});
+		}
 		return result;
 	}
-	const response = new Response(JSON.stringify(result.value), {
-		headers: {
-			"Content-Type": "application/json",
-			"Cache-Control": `public, max-age=${(opts.ttlSeconds * 2).toString()}`,
-			"X-Cached-At": Date.now().toString(),
-		},
+	const keep = Math.max(KEEP_SECONDS, opts.ttlSeconds * 2);
+	await store(opts.cache, key, result.value, keep, { "X-Cached-At": fetched_at.toString() });
+	return ok({ value: result.value, fetched_at });
+}
+
+// Kept apart from the data, so remembering a failure can't alter or extend the stored copy.
+const marker_key = (name: string): Request => build_key(`refresh-failed/${name}`);
+
+async function backing_off<T>(opts: CachedFetchOpts<T>): Promise<boolean> {
+	const marker = await read_entry(opts.cache, marker_key(opts.name));
+	return marker !== undefined && marker.age_seconds <= failure_ttl(opts);
+}
+
+const to_thrown_error = (e: unknown): ProviderError => ({
+	code: "refresh_threw",
+	message: e instanceof Error ? e.message : String(e),
+});
+
+// Never rejects. A failed refresh of a stored copy is remembered, so a dead upstream isn't hit on every view.
+async function attempt<T>(
+	opts: CachedFetchOpts<T>,
+	key: Request,
+	stored?: { value: T },
+): Promise<Result<Fetched<T>, ProviderError>> {
+	const result = await refresh_and_store(opts, key, stored).catch((e: unknown) => err(to_thrown_error(e)));
+	if (result.ok) return result;
+	console.warn(`[cache] refresh of ${opts.name} failed:`, result.error.message);
+	if (!stored) return result;
+	const marked = { "X-Cached-At": Date.now().toString() };
+	await store(opts.cache, marker_key(opts.name), null, failure_ttl(opts), marked).catch((e: unknown) => {
+		console.warn(`[cache] could not back off ${opts.name}:`, to_thrown_error(e).message);
 	});
-	await opts.cache.put(key, response);
 	return result;
 }
 
-async function safe_refresh<T>(opts: CachedFetchOpts<T>, key: Request, store_failure: boolean): Promise<void> {
-	try {
-		const result = await refresh_and_store(opts, key, store_failure);
-		if (!result.ok) {
-			console.warn(`[cache] background refresh of ${opts.name} failed:`, result.error.message);
-		}
-	} catch (e) {
-		const message = e instanceof Error ? e.message : String(e);
-		console.warn(`[cache] background refresh of ${opts.name} threw:`, message);
-	}
-}
-
-export async function cached_fetch<T>(opts: CachedFetchOpts<T>): Promise<Result<T, ProviderError>> {
+export async function cached_fetch<T>(opts: CachedFetchOpts<T>): Promise<Result<Fetched<T>, ProviderError>> {
 	const key = build_key(opts.name);
-	const hit = await opts.cache.match(key);
+	const entry = await read_entry(opts.cache, key);
+	if (!entry) return await refresh_and_store(opts, key);
 
-	if (hit) {
-		const cached_at = Number(hit.headers.get("X-Cached-At") ?? 0);
-		const age_sec = (Date.now() - cached_at) / 1000;
-		const is_failure = hit.headers.get("X-Cache-Failure") === "1";
-		const ttl_seconds = is_failure ? failure_ttl(opts) : opts.ttlSeconds;
-		const data: unknown = await hit.json();
-		const cached: Result<T, ProviderError> = is_failure ? err(parse_provider_error(data)) : ok(data as T);
-		if (age_sec > ttl_seconds) {
-			opts.ctx.waitUntil(safe_refresh(opts, key, is_failure));
-		}
+	const data: unknown = await entry.response.json();
+	if (entry.failed) {
+		if (entry.age_seconds > failure_ttl(opts)) opts.ctx.waitUntil(attempt(opts, key));
+		return err(parse_provider_error(data));
+	}
+
+	const stored = { value: data as T };
+	const cached = ok({ ...stored, fetched_at: entry.fetched_at });
+	if (entry.age_seconds <= opts.ttlSeconds || (await backing_off(opts))) return cached;
+	if (entry.age_seconds <= opts.ttlSeconds * 2) {
+		opts.ctx.waitUntil(attempt(opts, key, stored));
 		return cached;
 	}
 
-	return await refresh_and_store(opts, key, true);
+	const fresh = await attempt(opts, key, stored);
+	return fresh.ok ? fresh : cached;
 }

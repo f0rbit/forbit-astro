@@ -2,30 +2,34 @@
 import "@f0rbit/ui/styles/prose";
 import Page from "../../../layouts/Page.astro";
 import Notice from "../../../components/Notice.astro";
+import { cache_control } from "../../../lib/http";
 import { article_json_ld } from "../../../lib/json-ld";
 import { read_minutes, render_markdown } from "../../../lib/markdown";
 import { NOTICES } from "../../../lib/notices";
 import { format_date } from "../../../lib/time";
-import { BLOG_GROUP, type BlogGroup } from "../../../types";
-import { get_blog_post, get_blog_post_html, get_blog_posts, type AppLocals } from "../../../utils";
+import type { BlogGroup } from "../../../types";
+import { find_public, get_blog_post_html, load_post_group, load_posts, type AppLocals } from "../../../utils";
 
 const locals = Astro.locals as AppLocals;
 const group = Astro.params.group as BlogGroup;
 const slug = Astro.params.slug as string;
 
-const post = await get_blog_post(locals, group, slug);
-const posts = await get_blog_posts(locals);
+const all = await load_posts(locals);
+const posts = all.ok ? all.value.value : [];
+// Only the post's own source can say it does not exist.
+const found = find_public(await load_post_group(locals, group), (p) => p.slug === slug);
+const post = found.ok ? found.value : undefined;
 const html = post ? await get_blog_post_html(locals, group, slug, () => render_markdown(post.content)) : "";
 
 const index = posts.findIndex((p) => p.group === group && p.slug === slug);
 const older = index >= 0 ? posts[index + 1] : undefined;
 const newer = index > 0 ? posts[index - 1] : undefined;
 
-// Only a group that loaded can say a post does not exist; an empty one is an upstream failure.
-const known_group = Object.values(BLOG_GROUP).includes(group);
-const unavailable = !post && known_group && !posts.some((p) => p.group === group);
+const unavailable = !found.ok;
 if (!post) Astro.response.status = unavailable ? 503 : 404;
-Astro.response.headers.set("Cache-Control", post ? "public, s-maxage=1800, stale-while-revalidate=86400" : "no-store");
+// The older and newer links come from both sources.
+const partial = !all.ok || !all.value.complete;
+Astro.response.headers.set("Cache-Control", cache_control(1800, { failed: !post, partial }));
 
 const missing = unavailable ? NOTICES.posts : NOTICES.not_found;
 const canonical = post ? `https://forbit.dev/blog/${group}/${slug}` : undefined;

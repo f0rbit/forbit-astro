@@ -3,18 +3,21 @@ import Page from "../layouts/Page.astro";
 import Events from "../components/Events.astro";
 import Notice from "../components/Notice.astro";
 import { commit_events } from "../lib/activity";
+import { cache_control } from "../lib/http";
 import { NOTICES } from "../lib/notices";
-import { fetch_timeline, type AppLocals } from "../utils";
+import { load_activity, type AppLocals } from "../utils";
 
 const ROWS = 25;
 
-const activity = await fetch_timeline(Astro.locals as AppLocals, Date.now());
+const loaded = await load_activity(Astro.locals as AppLocals, Date.now());
+const activity = loaded.ok ? loaded.value.value : [];
 // Commits include those carried by merged pull requests.
 const commits = commit_events(activity);
-const repos = new Set(commits.map((commit) => `${commit.owner}/${commit.project}`)).size;
-const failed = activity.length === 0;
+const repos = new Set(commits.map((commit) => commit.repo)).size;
+const failed = !loaded.ok || (!loaded.value.complete && activity.length === 0);
 if (failed) Astro.response.status = 503;
-if (failed) Astro.response.headers.set("Cache-Control", "no-store");
+const partial = loaded.ok && !loaded.value.complete;
+Astro.response.headers.set("Cache-Control", cache_control(300, { failed, partial }));
 ---
 
 <Page
@@ -29,10 +32,10 @@ if (failed) Astro.response.headers.set("Cache-Control", "no-store");
 		<h1 class="display">timeline</h1>
 		{!failed && <span class="meta">{commits.length.toLocaleString("en-AU")} commits &nbsp; / &nbsp; {repos} repos</span>}
 	</header>
+	{failed && <Notice {...NOTICES.activity} />}
+	{!failed && activity.length === 0 && <Notice {...NOTICES.activity_empty} />}
 	{
-		failed ? (
-			<Notice {...NOTICES.activity} />
-		) : (
+		activity.length > 0 && (
 			<section>
 				<header class="chapter">
 					<h2>latest</h2>
