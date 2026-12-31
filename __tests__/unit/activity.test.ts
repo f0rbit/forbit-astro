@@ -239,6 +239,20 @@ describe("weeks", () => {
 		});
 	});
 
+	it("never headlines or supports a week with a revert", () => {
+		const items = [
+			row("2026-12-23T00:00:00Z", 'Revert "feat!: canvas"'),
+			row("2026-12-22T00:00:00Z", 'Revert "fix: tabs"', { pr_commits: 2 }),
+			row("2026-12-21T00:00:00Z", "fix: inbox"),
+		];
+		expect(repo_weeks(items, "2026-12-30")[0]).toMatchObject({
+			headline: { text: "inbox" },
+			supporting: [],
+			commits: 4,
+			breaking: false,
+		});
+	});
+
 	it("headlines release, then merged PR, then feature, then fix", () => {
 		const titles = [
 			row("2026-12-24T00:00:00Z", "fix: newest"),

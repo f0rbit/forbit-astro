@@ -10,7 +10,8 @@ const SUPPORTING_LINES = 1;
 
 export type PullRequest = { number: number; url: string; commits: number };
 
-export type FeedCommit = {
+/** Every feed row is a commit: merged PRs become their merge commit, unmerged PRs are dropped. */
+export type FeedItem = {
 	sha: string;
 	title: string;
 	permalink: string;
@@ -21,9 +22,6 @@ export type FeedCommit = {
 	/** Set only on a merged pull request's row, which stands for `pr.commits` commits. */
 	pr?: PullRequest;
 };
-
-/** Every feed row is a commit: merged PRs become their merge commit, unmerged PRs are dropped. */
-export type FeedItem = FeedCommit;
 
 export type HeadlineKind = "release" | "pr" | "feature" | "fix" | "other";
 
@@ -57,7 +55,7 @@ export type RepoActivity = { repo: string; date: number; week: RepoWeek };
 /** The name in "owner/name". */
 export const short_name = (repo: string): string => repo.slice(repo.indexOf("/") + 1);
 
-function commit_from_item(item: TimelineItem): FeedCommit | null {
+function commit_from_item(item: TimelineItem): FeedItem | null {
 	if (item.payload.type !== "commit") return null;
 	return {
 		date: Date.parse(item.timestamp),
@@ -70,7 +68,7 @@ function commit_from_item(item: TimelineItem): FeedCommit | null {
 
 // devpad moves a merged PR's squash/merge commit out of the commit groups and onto the PR, so the
 // PR is the only trace of that main-branch commit: render it as that commit, like the old feed did.
-function merged_pull_request_from_item(item: TimelineItem): FeedCommit | null {
+function merged_pull_request_from_item(item: TimelineItem): FeedItem | null {
 	if (item.payload.type !== "pull_request" || item.payload.state !== "merged") return null;
 	const { repo, number, merge_commit_sha, commit_shas } = item.payload;
 	const sha = merge_commit_sha ?? commit_shas.at(-1);
@@ -119,7 +117,7 @@ export function to_feed_items(groups: DateGroup[]): FeedItem[] {
  * One entry per counted commit. Every total goes through this: a merged PR counts its own commits
  * (at least one, never the merge commit on top) on the PR's date.
  */
-export function commit_events(items: FeedItem[]): FeedCommit[] {
+export function commit_events(items: FeedItem[]): FeedItem[] {
 	return items.flatMap((item) => Array.from({ length: item.pr?.commits ?? 1 }, () => item));
 }
 
@@ -222,7 +220,7 @@ function headline_for(item: FeedItem): Headline | null {
 	const clean = text.replace(/\s*\(#\d+\)$/, "");
 	const found = (kind: HeadlineKind): Headline => ({ text: clean, kind, scope, breaking, item });
 	if (RELEASE.test(item.title)) return found("release");
-	if ((MAINTENANCE.has(type) && !breaking) || item.title.startsWith("Merge ")) return null;
+	if ((MAINTENANCE.has(type) && !breaking) || /^(?:Merge |Revert ")/.test(item.title)) return null;
 	if (item.pr) return found("pr");
 	if (type === "feat" || breaking) return found("feature");
 	return found(type === "fix" ? "fix" : "other");
@@ -268,9 +266,8 @@ export function repo_weeks(items: FeedItem[], today: string): RepoWeek[] {
 export function latest_by_repo(items: FeedItem[], today: string): RepoActivity[] {
 	return [...group_by(items, (item) => item.repo.toLowerCase()).values()]
 		.map((rows) => {
-			const [latest] = rows.toSorted(newest_first);
 			const [week] = repo_weeks(rows, today);
-			return { repo: latest.repo, date: latest.date, week };
+			return { repo: week.rows[0].repo, date: week.rows[0].date, week };
 		})
 		.toSorted((a, b) => b.date - a.date || short_name(a.repo).localeCompare(short_name(b.repo)));
 }
