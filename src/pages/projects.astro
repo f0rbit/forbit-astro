@@ -39,7 +39,7 @@ Astro.response.headers.set("Cache-Control", cache_control(300, { failed, partial
 	{failed && <Notice {...NOTICES.projects} />}
 	{!failed && rows.length === 0 && <Notice {...NOTICES.projects_empty} />}
 	{rows.length > 0 && activity_failed && <Notice {...NOTICES.activity} />}
-	{rows.length > 0 && note && <p class="small">{note}</p>}
+	{rows.length > 0 && note && <p class="small note">{note}</p>}
 	{
 		recent.length > 0 && (
 			<section>
@@ -68,6 +68,9 @@ Astro.response.headers.set("Cache-Control", cache_control(300, { failed, partial
 </Page>
 
 <style>
+	.note {
+		margin-bottom: var(--space-md);
+	}
 	.by-day {
 		text-decoration: underline;
 	}

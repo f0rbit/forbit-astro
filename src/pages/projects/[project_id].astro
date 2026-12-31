@@ -106,7 +106,7 @@ const description = project ? (project.description ?? `Project page for ${projec
 				</header>
 				{!repo_url && <p class="small">No public repository linked.</p>}
 				{activity_failed && <Notice {...NOTICES.activity} />}
-				{note && <p class="small">{note}</p>}
+				{note && <p class="small note">{note}</p>}
 				{covered && weeks.length === 0 && (
 					<p class="small">
 						{covered.complete
@@ -163,6 +163,9 @@ const description = project ? (project.description ?? `Project page for ${projec
 </Page>
 
 <style>
+	.note {
+		margin-bottom: var(--space-md);
+	}
 	.links {
 		gap: var(--space-lg);
 		margin-top: var(--space-lg);

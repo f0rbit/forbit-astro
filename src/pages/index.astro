@@ -105,7 +105,7 @@ const line = visible_now(now, utc_day(now_ms));
 			</section>
 		)
 	}
-	{posts_failed && <Notice {...NOTICES.posts} />}
+	{posts_failed && <Notice {...NOTICES.posts} href="/projects" link="browse projects →" />}
 	{!posts_failed && !lead && <Notice {...NOTICES.posts_empty} />}
 	<section>
 		<p class="profile">
