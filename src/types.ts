@@ -21,43 +21,6 @@ export const PROJECT_VISIBILITY = {
 // eslint-disable-next-line @typescript-eslint/naming-convention -- companion type shares the const's name deliberately (const-object + derived-union-type pattern)
 export type PROJECT_VISIBILITY = (typeof PROJECT_VISIBILITY)[keyof typeof PROJECT_VISIBILITY];
 
-export const SKILL = {
-	JAVA: "Java",
-	SQL: "SQL",
-	PHP: "PHP",
-	GAMEMAKER: "GameMaker",
-	SCRATCH: "Scratch",
-	JAVASCIPRT: "JavaScript",
-	HTML: "HTML",
-	CSS: "CSS",
-	LEADERSHIP: "Leadership",
-	DEPLOYMENT: "Deployment",
-	AWS: "AWS",
-	AGILE: "Agile",
-};
-
-export const SKILL_EVENT_TYPE = {
-	BEGIN: "BEGIN",
-	LEARN: "LEARN",
-	MASTER: "MASTER",
-};
-
-export type Skill = (typeof SKILL)[keyof typeof SKILL];
-
-export type SkillEventType = (typeof SKILL_EVENT_TYPE)[keyof typeof SKILL_EVENT_TYPE];
-
-export type SkillEvent = { skill: Skill; events: SkillEventType[] };
-
-export const AWARD_TYPE = {
-	CERTIFICATE: "Certifcation",
-	EDUCATION: "Education",
-	AWARD: "Award",
-};
-
-export type AwardType = (typeof AWARD_TYPE)[keyof typeof AWARD_TYPE];
-
-export type Award = { type: AwardType; title: string; description?: string };
-
 export const BLOG_GROUP = {
 	DEVTO: "devto",
 	DEV: "dev",

@@ -1,14 +1,8 @@
 ---
 import Page from "../layouts/Page.astro";
-import { experience, type Experience } from "../assets/experience";
-import { skills } from "../assets/skills";
+import { experience } from "../assets/experience";
+import { cache_control } from "../lib/http";
 import { person_json_ld } from "../lib/json-ld";
-
-const FACTS = [
-	{ key: "role", value: "Software Engineer @ Amazon" },
-	{ key: "education", value: "B.CompSci, University of Adelaide" },
-	{ key: "hobbies", value: "Photography, Snorkelling" },
-];
 
 const HOBBIES = [
 	{ label: "photography · Flickr ↗", url: "https://www.flickr.com/tmaterne/" },
@@ -16,17 +10,10 @@ const HOBBIES = [
 	{ label: "music · blends.blog ↗", url: "https://blends.blog/music" },
 ];
 
-const entries = Object.values(experience).toSorted((a, b) => a.start_date.getTime() - b.start_date.getTime());
+const entries = Object.values(experience).toSorted((a, b) => a.start.localeCompare(b.start));
+const years = (start: string, end?: string) => `${start.slice(0, 4)}–${end ? end.slice(2, 4) : "present"}`;
 
-const years = ({ start_date, end_date }: Experience) => {
-	const start = start_date.getUTCFullYear().toString();
-	if (!end_date) return `${start}–present`;
-	const end = end_date.getUTCFullYear().toString();
-	return start === end ? start : `${start}–${end.slice(2)}`;
-};
-
-const context = ({ awards, skills: events }: Experience) =>
-	[...awards.map((award) => award.title), ...events.map((event) => event.skill)].join(" · ");
+Astro.response.headers.set("Cache-Control", cache_control(3600));
 ---
 
 <Page
@@ -54,47 +41,32 @@ const context = ({ awards, skills: events }: Experience) =>
 		<a href="https://thomas-materne.com">gallery ↗</a>
 		<a href="https://github.com/f0rbit">GitHub ↗</a>
 	</nav>
-	<ul class="jump">
-		{FACTS.map(({ key, value }) => (
-			<li>
-				{key}: {value}
-			</li>
-		))}
-	</ul>
-	<section class="block">
+	<section class="block experience">
 		<header class="chapter">
 			<h2>experience</h2>
+			<small>2011 — present</small>
 		</header>
-		<div class="stack stack-lg">
-			{entries.map((entry) => (
-				<article id={entry.end_date ? undefined : "current-work"}>
-					<p class="meta">{years(entry)}</p>
-					<h3>{[entry.title, entry.company].filter(Boolean).join(" · ")}</h3>
-					<p class="text-muted">{entry.description}</p>
-					<p class="meta">{context(entry)}</p>
+		{
+			entries.map(({ title, description, start, end, context }) => (
+				<article class="chronicle" id={end ? undefined : "current-work"}>
+					<time>{years(start, end)}</time>
+					<div>
+						<h3>{title}</h3>
+						<p>{description}</p>
+						{context && <span class="meta">{context}</span>}
+					</div>
 				</article>
-			))}
-		</div>
-	</section>
-	<section class="block">
-		<header class="chapter">
-			<h2>skills</h2>
-		</header>
-		<div class="stack stack-lg">
-			{Object.entries(skills).map(([name, skill]) => (
-				<article>
-					<h3>{name}</h3>
-					<p class="text-muted">{skill.description}</p>
-				</article>
-			))}
-		</div>
+			))
+		}
 	</section>
 	<section class="block" id="hobbies">
 		<header class="chapter">
 			<h2>hobbies</h2>
+			<a href="#top">back to top ↑</a>
 		</header>
 		<nav class="cluster jump" aria-label="Hobbies">
 			{HOBBIES.map(({ label, url }) => <a href={url}>{label}</a>)}
+			<span>snorkelling</span>
 			<span>badminton</span>
 		</nav>
 	</section>
@@ -103,7 +75,21 @@ const context = ({ awards, skills: events }: Experience) =>
 <style>
 	.bio {
 		max-width: 60ch;
-		font: var(--text-base) / 1.6 var(--book);
+		font: var(--text-xl) / 1.6 var(--book);
 		color: var(--fg-muted);
+	}
+	.bio a {
+		text-decoration: underline;
+	}
+	.experience h3 {
+		margin-top: 0;
+	}
+	.experience p {
+		max-width: 64ch;
+		font: var(--text-base) / 1.6 var(--book);
+	}
+	.experience .meta {
+		display: block;
+		margin-top: var(--space-ml);
 	}
 </style>
