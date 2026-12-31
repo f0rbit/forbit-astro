@@ -4,23 +4,30 @@ Project-specific conventions and gotchas. Stacks on top of the global `AGENTS.md
 
 ## Verbs
 
-`bun run gate` (typecheck → test → lint → fmt:check → build). Deploy is Workers Builds on push to `main`. Ship with `~/.config/opencode/tools/ship <pr#>`. `bun run smoke` also requires at least one `data-testid="activity-event"` on `/` and `/timeline`, each with an `activity-hash`.
+`bun run gate` (typecheck → test → lint → fmt:check → build). Deploy is Workers Builds on push to `main`. Ship with `~/.config/opencode/tools/ship <pr#>`.
+
+`BASE_URL=<url> bun run smoke` (`scripts/smoke.ts`) checks a deployed site and **enforces page budgets** (gzipped HTML, CSS and JS ceilings, in that script). `/` and `/timeline` need `data-testid="activity-event"` rows: home rows name a repo (`data-repo`), timeline rows link a commit sha (`activity-hash`). A failed check is retried once, after 65 s (upstream failures are cached 60 s). Raise a ceiling only on purpose.
 
 ## Styles and shell
 
-- The visual spec is the design record in `.plans/design/site-redesign/`. Dark only (`data-theme="dark"`, `color-scheme: dark`), device fonts, no colours beyond the library tokens.
+- The visual spec is the approved design record, kept locally and not committed. Dark only (`data-theme="dark"`, `color-scheme: dark`), device fonts, no colours beyond the library tokens.
 - `src/styles/base.css` holds the shell and shared classes in `@layer site`, the last layer. Unlayered CSS would beat the library's media queries at every width; if you override a responsive rule, re-declare its variants. A page's scoped `<style>` is unlayered too, and needs `:global()` to reach elements a child component renders.
 - `.shell` remaps `--space-xl/lg/ml` and `--text-xl` to the compact scale, so use the tokens rather than fixed sizes.
-- `@f0rbit/ui` component sources are imported by relative path into `layer(components)` in `base.css` (not public exports until f0rbit/ui#54). Post and project pages import `src/styles/reading.css` (prose, reading column, end note); no other route loads prose CSS. Rules used by one screen live in that page's `<style>`.
+- `@f0rbit/ui` component sources are imported by relative path into `layer(components)`, in `base.css` and `calendar.css` only (not public exports until f0rbit/ui#54). Post and project pages import `src/styles/reading.css` (prose, reading column, end note); no other route loads prose CSS. Rules used by one screen live in that page's `<style>`.
 - Every route renders through `src/layouts/Page.astro` (`noindex`, `interior` props). Shared pieces: `Header`, `Footer`, `Notice`, `Entry`, `Events`, `Breadcrumb`; failure and 404 copy lives in `src/lib/notices.ts`.
 - All dates are UTC (`format_date` in `src/lib/time.ts`; `en-GB` `Intl` spells September "Sept").
+
+## Authored content
+
+- Home's "now" line: `src/assets/now.ts`. Hidden when `null`, blank, future-dated or 30 days old (`src/lib/now.ts`).
+- Series and related posts: `src/assets/series.ts`, by devpad post slug and project URL name (`Project.project_id`). `post.project_ids` holds `Project.id` instead.
 
 ## Lint and format
 
 - `@f0rbit/lint` (oxlint + type-aware ESLint + oxfmt; tabs, 120 width). `snake_case` naming; provider interface methods stay camelCase.
 - `oxfmt` does not format `.astro`. Typed ESLint never sees `.astro` (no `astro-eslint-parser`); oxlint does lint their frontmatter.
 - `oxlintrc_path` in `eslint.config.ts` must point at the canonical `@f0rbit/oxlint-config` export, not `.oxlintrc.json`: any `.astro` `files` pattern in the flat config makes `eslint .` parse Astro files and fail.
-- `.claude/**` (nested worktrees) is ignored by oxlint, ESLint and oxfmt; `.plans/**` by oxfmt.
+- `.claude/**` (nested worktrees) is ignored by oxlint, ESLint and oxfmt.
 - Every lint disable carries a reason and marks a real pre-existing gap. Fix, don't add one.
 
 ## Types and env
@@ -49,12 +56,13 @@ Project-specific conventions and gotchas. Stacks on top of the global `AGENTS.md
 
 - **Only the public list loaders decide what is public.** Detail pages and OG images use `find_public` over `load_projects` / `load_post_group`. Never add a by-name or by-slug upstream fetch: devpad's ignore visibility, draft and archived state. RSS and the sitemap (`src/lib/feeds.ts`) use the same loaders.
 - Posts are cached per source (`blog:devto`, `blog:devpad`) and merged outside the cache, so one outage is never stored as a successful partial list.
-- `ok` and empty is "nothing there" (200); `err` is "couldn't load" (503, `no-store`; home stays 200). A missing detail item is 404 only when its source loaded.
-- `src/utils.ts` `TTL_SECONDS` is the single source of TTLs. Rendered markdown is cached as a string (`blog-html:<group>:<slug>`, `project-html:<id>`). Every page and feed sets its header with `cache_control` (`src/lib/http.ts`): partial data gets `s-maxage=60`, failures `no-store`.
+- `ok` and empty is "nothing there" (200); `err` is "couldn't load" (503, `no-store`; home stays 200). A missing detail item is 404 only when its source loaded. OG routes follow the same rule.
+- `src/utils.ts` `TTL_SECONDS` is the single source of data TTLs. Rendered markdown is cached as a string (`blog-html:<group>:<slug>`, `project-html:<id>`). Data pages and feeds set their header with `cache_control` (`src/lib/http.ts`): partial data gets `s-maxage=60`, failures `no-store`.
 - `cached_fetch` keeps successes 24h: fresh to the TTL, stale-while-revalidate to twice it, then it awaits a refresh. Failures are stored 60s and never overwrite good data. A failed refresh of a stored copy leaves a separate 60s marker, so the copy is served without calling upstream. It is JSON only; OG images rely on their own `Cache-Control`.
 - `/rss.xml` and `/sitemap-index.xml` (a plain URL list at the old address) are 503 unless their lists are complete. `src/lib/xml.ts` builds and escapes them.
 - RSS renders posts itself and is cached whole under `rss`; don't route it through the per-post HTML cache (Workers Free allows 50 subrequests).
-- Project links: `post.project_ids` holds `Project.id`; `src/assets/series.ts` uses the URL name (`Project.project_id`).
+- In-memory provider fakes live under `__tests__/`, not `src/`.
+- `workers-og`'s `ImageResponse` in `bun test` returns 200, then fails asynchronously: tests pass `item_response` a stand-in renderer, and smoke checks the real PNG.
 
 ## Upstreams
 

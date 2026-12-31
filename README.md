@@ -1,62 +1,28 @@
-# Forbit Portfolio
+# forbit.dev
 
-Personal portfolio website built with Astro, showcasing my projects, experience, and blog posts. The site pulls data from external APIs including my DevPad project tracker and various blog platforms.
+My personal site: writing, projects and a commit timeline. Astro 7 (server-rendered) with Solid 2 and [`@f0rbit/ui`](https://github.com/f0rbit/ui), on Cloudflare Workers.
 
-## Tech Stack
+Posts come from DevPad and dev.to, projects and activity from DevPad. Experience, the "now" line and post series are authored in `src/assets/`.
 
-- **Framework**: Astro with SSR (Node.js adapter)
-- **Styling**: Tailwind CSS
-- **UI**: Solid.js components with React components
-- **Icons**: Astro Icon with Iconify collections
-- **Deployment**: Static generation with dynamic routes
+## Development
 
-## Project Structure
+Needs `bun` and the Node version in `.node-version`. Install before creating `.dev.vars` (see `AGENTS.md`, "Types and env").
 
-```
-src/
-├── assets/          # Static data (experience, skills, technology)
-├── components/      # Reusable UI components
-│   ├── about/       # About page components (experience, skills)
-│   ├── activity/    # Timeline and commit activity
-│   ├── blog/        # Blog post cards and listings
-│   └── projects/    # Project showcase components
-├── layouts/         # Page layouts (Home, Page)
-├── pages/           # Route definitions
-│   ├── blog/        # Dynamic blog routes [group]/[slug]
-│   ├── projects/    # Dynamic project routes [project_id]
-│   └── *.astro      # Static pages
-└── utils.ts         # API utilities and data fetching
+```sh
+bun install
+cp .dev.vars.example .dev.vars   # then fill in the keys
 ```
 
-## Key Features
+| Command                        | Action                                      |
+| ------------------------------ | ------------------------------------------- |
+| `bun run dev`                  | Dev server                                  |
+| `bun run build`                | Production build                            |
+| `bun run dev:cf`               | Run the built Worker with `wrangler dev`    |
+| `bun run gate`                 | Typecheck, tests, lint, format check, build |
+| `BASE_URL=<url> bun run smoke` | Check a deployed site, including budgets    |
 
-- **Dynamic Content**: Projects and blog posts fetched from external APIs
-- **Timeline View**: GitHub activity visualization with commit grouping
-- **Skills Tracking**: Interactive experience timeline with skill progression
-- **Multi-source Blog**: Aggregates posts from Dev.to and personal blog server
-- **Project Showcase**: Auto-generated project pages with specifications and status
-- **Responsive Design**: Tailwind-based responsive layouts
+## Docs
 
-## Data Sources
-
-- **Projects**: DevPad API for project management and tracking
-- **Blog Posts**: Dev.to API + personal blog server
-- **Timeline**: GitHub activity feed
-- **Experience**: Static TypeScript data with detailed career progression
-
-## Commands
-
-| Command           | Action                   |
-| ----------------- | ------------------------ |
-| `bun dev`         | Start development server |
-| `bun run build`   | Build for production     |
-| `bun run preview` | Preview production build |
-
-## Deployment
-
-Deployed at [forbit.dev](https://forbit.dev) on Cloudflare Workers via
-Workers Builds. Pushing to `main` auto-deploys; PRs get preview URLs.
-
-See `docs/deploy.md` for the Workers Builds setup runbook,
-`docs/content-publishing.md` for the DevPad publish hook story, and
-`docs/rollback.md` for the cutover and rollback procedure.
+- [Deploy](docs/deploy.md)
+- [Publishing content](docs/content-publishing.md)
+- [Rollback](docs/rollback.md)

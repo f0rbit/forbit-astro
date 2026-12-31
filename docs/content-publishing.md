@@ -1,33 +1,36 @@
-# Content publishing
+# Publishing content
 
-## How a new blog post reaches forbit.dev
+## A new post
 
-1. Publish a post in DevPad (`status: published`).
-2. DevPad fires the configured webhook -> Cloudflare Workers Builds Deploy
-   Hook URL.
-3. Workers Builds rebuilds from `main`, injecting the new commit SHA into
-   `BUILD_SHA` at build time (`astro.config.mjs` reads
-   `WORKERS_CI_COMMIT_SHA` -> `GITHUB_SHA` -> `'dev'`).
-4. A hook rebuilds the same commit, so cache keys use `BUILD_ID` (commit SHA
-   plus build time): `https://cache.local/${BUILD_ID}/blog:devpad`. New build = new
-   keys = effective cache flush. Pulse `release` still reports the plain SHA.
-5. First request after deploy populates the new cache; subsequent requests
-   hit it.
+1. Publish the post in DevPad (`status: published`), or on dev.to.
+2. DevPad's publish webhook calls the Workers Builds Deploy Hook (setup: [deploy.md](deploy.md), "Deploy hook"). dev.to has no hook here.
+3. Workers Builds rebuilds `main`. Cache keys include `BUILD_ID` (commit SHA plus build time), so the new build reads nothing the old one cached, even for the same commit.
 
-End-to-end latency: ~30-90s from DevPad publish to forbit.dev showing the
-new post.
+With the hook, the post appears once the build finishes. To force a refresh, trigger the Deploy Hook again from the dashboard; no commit needed.
 
-## Setup
+Without a rebuild, the caches expire on their own. Times are in `src/utils.ts` (`TTL_SECONDS`); posts are fresh for 30 minutes and served stale while revalidating for another 30.
 
-See `docs/deploy.md` Section 5 for the Deploy Hook URL setup.
+## RSS delay
 
-## What if cache flush is too slow
+`/rss.xml` is cached as a whole for 30 minutes, on top of the 30-minute post cache it is built from. Without a rebuild a new post can take an hour or more to show in the feed. Feed readers add their own polling interval. The response also sends `s-maxage=1800, stale-while-revalidate=86400`, which any shared cache in front of the Worker may honour.
 
-The Cache API persists across deploys until `max-age` expires.
-Build-keyed cache keys solve this: a new build can never read an old build's
-entries. Old entries age out via `max-age = 2 * ttl` (default 1200s = 20 min)
-and Cloudflare's eventual eviction.
+If either post source is down, the feed answers 503 instead of dropping posts.
 
-If a hot-fix is needed faster, manually trigger the Deploy Hook from the
-dashboard (Settings -> Builds -> Deploy Hooks) without committing. Same
-effect: new build -> new `BUILD_ID` -> fresh cache keys.
+## The "now" line
+
+Edit `src/assets/now.ts`, then commit and push:
+
+```ts
+export const now: Now | null = { date: "2026-01-31", text: "One sentence about what I'm doing." };
+```
+
+`date` is the day you wrote it (UTC, `YYYY-MM-DD`). The line hides itself after 30 days, and also if the date is in the future or the text is blank. `null` hides it.
+
+## Series and related posts
+
+Edit `src/assets/series.ts`, then commit and push. Posts are named by DevPad slug and projects by the name in their URL (`/projects/<name>`).
+
+- `SERIES`: an ordered list of parts. It gives each post previous and next links and a parts list.
+- `RELATED`: post slug to project. The post shows under the project but is not part of a series.
+
+Posts that carry project ids in DevPad are linked without an entry here.
