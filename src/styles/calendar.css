@@ -1,0 +1,60 @@
+/* Repeated from base.css so the order holds whichever sheet loads first. */
+@layer reset, tokens, components, utilities, site;
+
+/* Not a public export until f0rbit/ui#54. */
+@import "../../node_modules/@f0rbit/ui/src/styles/components/calendar-heatmap.css" layer(components);
+
+@layer site {
+	.calendar-heatmap {
+		--heatmap-cell: var(--space-md);
+		--heatmap-gap: var(--space-2xs);
+		--heatmap-months: var(--interval);
+		margin-block: var(--section);
+		font-size: var(--text-xs);
+		line-height: var(--text-xs-lh);
+		color: var(--fg-subtle);
+	}
+	.calendar-heatmap-body {
+		grid-template-columns: auto minmax(0, 1fr);
+	}
+	.calendar-heatmap-weekdays {
+		line-height: var(--heatmap-cell);
+		padding-top: calc(var(--heatmap-months) + 2 * var(--space-2xs));
+	}
+	/* A right-to-left scroller starts at the newest week without script. Its content stays
+	   left to right, and the right padding leaves room for a month label on the last week. */
+	.calendar-heatmap-scroll {
+		direction: rtl;
+		padding-top: var(--space-2xs);
+		padding-right: var(--space-md);
+	}
+	.calendar-heatmap-months,
+	.calendar-heatmap-weeks {
+		direction: ltr;
+		margin-right: auto;
+	}
+	.calendar-heatmap-months {
+		width: calc(var(--weeks) * (var(--heatmap-cell) + var(--heatmap-gap)) - var(--heatmap-gap));
+	}
+	.calendar-heatmap-day[aria-current] {
+		outline: 1px solid var(--fg);
+		outline-offset: 1px;
+	}
+	.calendar-heatmap-day:focus-visible {
+		outline: 2px solid var(--focus);
+		outline-offset: 1px;
+	}
+	.calendar-heatmap-foot {
+		flex-wrap: wrap;
+		margin-top: var(--space-xs);
+	}
+	.calendar-heatmap-legend {
+		color: var(--fg-subtle);
+	}
+
+	@media (max-width: 768px) {
+		.calendar-heatmap-legend {
+			margin-left: 0;
+		}
+	}
+}

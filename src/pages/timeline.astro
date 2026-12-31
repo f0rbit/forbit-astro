@@ -1,53 +1,159 @@
 ---
 import Page from "../layouts/Page.astro";
 import Events from "../components/Events.astro";
+import Heatmap from "../components/Heatmap";
 import Notice from "../components/Notice.astro";
-import { commit_events } from "../lib/activity";
+import "../styles/calendar.css";
+import { commit_events, daily_counts, day_page, latest_active_day, timeline_since, utc_day } from "../lib/activity";
 import { cache_control } from "../lib/http";
 import { NOTICES } from "../lib/notices";
+import { format_date, format_date_range, plural } from "../lib/time";
+import { day_request, days_by_month } from "../lib/timeline";
 import { load_activity, type AppLocals } from "../utils";
 
-const ROWS = 25;
+const HOUR_MS = 60 * 60 * 1000;
 
-const loaded = await load_activity(Astro.locals as AppLocals, Date.now());
-const activity = loaded.ok ? loaded.value.value : [];
+const now = Date.now();
+const loaded = await load_activity(Astro.locals as AppLocals, now);
+const today = utc_day(now);
+const since = timeline_since(now);
+// An incomplete load covers less than the year: those days are left out, not drawn as quiet.
+const start = loaded.ok && loaded.value.reaches > since ? loaded.value.reaches : since;
+const failed = !loaded.ok || (!loaded.value.complete && loaded.value.value.length === 0);
+const activity = (loaded.ok ? loaded.value.value : []).filter((item) => {
+	const day = utc_day(item.date);
+	return day >= start && day <= today;
+});
+
+const request = day_request(Astro.url.searchParams, start, today);
+const latest = latest_active_day(activity);
+const day = request?.day ?? latest;
+const shown = request && day ? day_page(activity, day, request.page) : null;
+const missing = !failed && (!request || (day ? !shown : request.page > 1));
+
 // Commits include those carried by merged pull requests.
 const commits = commit_events(activity);
 const repos = new Set(commits.map((commit) => commit.repo)).size;
-const failed = !loaded.ok || (!loaded.value.complete && activity.length === 0);
-if (failed) Astro.response.status = 503;
+const counts = daily_counts(activity);
 const partial = loaded.ok && !loaded.value.complete;
-Astro.response.headers.set("Cache-Control", cache_control(300, { failed, partial }));
+const stale = loaded.ok && now - loaded.value.fetched_at > HOUR_MS;
+
+if (failed) Astro.response.status = 503;
+if (missing) Astro.response.status = 404;
+Astro.response.headers.set("Cache-Control", cache_control(300, { failed: failed || missing, partial }));
+
+const addressed = Astro.url.searchParams.has("day") || Astro.url.searchParams.has("page");
+const day_href = (page: number) => `/timeline?day=${day}${page > 1 ? `&page=${page.toString()}` : ""}`;
 ---
 
 <Page
-	title="Timeline"
+	title={missing ? NOTICES.not_found.title : "Timeline"}
 	description="All of my public recent activity on the internet"
 	keywords={["timeline", "tweets", "commits", "log"]}
-	canonical="https://forbit.dev/timeline"
+	canonical={missing ? undefined : "https://forbit.dev/timeline"}
 	ogImage="https://forbit.dev/og/default.png"
-	noindex={failed}
+	noindex={failed || missing || addressed}
 >
-	<header class="page-top spread">
-		<h1 class="display">timeline</h1>
-		{!failed && <span class="meta">{commits.length.toLocaleString("en-AU")} commits &nbsp; / &nbsp; {repos} repos</span>}
-	</header>
-	{failed && <Notice {...NOTICES.activity} />}
-	{!failed && activity.length === 0 && <Notice {...NOTICES.activity_empty} />}
 	{
-		activity.length > 0 && (
-			<section>
-				<header class="chapter">
-					<h2>latest</h2>
-					<span class="meta">UTC</span>
+		missing ? (
+			<Notice {...NOTICES.not_found} />
+		) : (
+			<>
+				<header class="page-top spread">
+					<h1 class="display">timeline</h1>
+					{!failed && activity.length > 0 && (
+						<span class="meta">
+							{plural(commits.length, "commit")} &nbsp; / &nbsp; {plural(repos, "repo")}
+						</span>
+					)}
 				</header>
-				<Events commits={activity.slice(0, ROWS)} />
-			</section>
+				{!failed && (partial || stale) && (
+					<p class="small">
+						{partial && `Some history couldn’t load. This covers ${format_date_range(start, today)}. `}
+						{stale && loaded.ok && `Last updated ${format_date(loaded.value.fetched_at)}.`}
+					</p>
+				)}
+				{failed && <Notice {...NOTICES.activity} />}
+				{!failed && activity.length === 0 && <Notice {...NOTICES.activity_empty} />}
+				{!failed && activity.length > 0 && shown && (
+					<>
+						<figure aria-label={`Public commits, ${format_date_range(start, today)}`}>
+							<Heatmap
+								client:visible
+								values={counts}
+								start={start}
+								end={today}
+								selected={request?.day ?? undefined}
+							/>
+						</figure>
+						<details class="day-shortcuts">
+							<summary>browse by day</summary>
+							<nav aria-label="Active days">
+								{days_by_month(Object.keys(counts)).map(([month, days]) => (
+									<div class="cluster">
+										<span>{format_date(`${month}-01`).slice(3)}</span>
+										{days.map((active) => (
+											<a href={`/timeline?day=${active}`}>{format_date(active).slice(0, 6)}</a>
+										))}
+									</div>
+								))}
+							</nav>
+						</details>
+						<section>
+							<header class="chapter">
+								<h2>{format_date(shown.day)}</h2>
+								<span class="meta">{shown.total > 0 && `${plural(shown.total, "commit")} · `}UTC</span>
+							</header>
+							{shown.total === 0 ? (
+								<>
+									<p class="block">No public commits on this day.</p>
+									<nav class="pager">
+										<a href="/timeline">latest day →</a>
+									</nav>
+								</>
+							) : (
+								<>
+									<Events commits={shown.rows} />
+									<nav class="pager spread" aria-label="Pages">
+										{shown.page > 1 && <a href={day_href(shown.page - 1)}>← newer entries</a>}
+										{shown.page === 1 && shown.day !== latest && <a href="/timeline">← latest day</a>}
+										<span class="meta">page {shown.page}</span>
+										{shown.page < shown.pages && <a href={day_href(shown.page + 1)}>older entries →</a>}
+									</nav>
+								</>
+							)}
+						</section>
+					</>
+				)}
+			</>
 		)
 	}
 </Page>
 
 <style>
+	.day-shortcuts {
+		margin-bottom: var(--space-md);
+		font-size: var(--text-xs);
+		color: var(--fg-subtle);
+	}
+	.day-shortcuts summary {
+		width: fit-content;
+		min-height: var(--section);
+		line-height: var(--section);
+		cursor: pointer;
+	}
+	.day-shortcuts .cluster {
+		margin-block: var(--space-md);
+		gap: 0 var(--space-ml);
+		align-items: center;
+	}
+	.day-shortcuts a,
+	.pager a {
+		display: inline-flex;
+		align-items: center;
+		min-height: var(--section);
+		text-decoration: underline;
+	}
 	/* Newer and older pages of a day. */
 	.pager {
 		margin-top: var(--space-lg);
@@ -55,10 +161,6 @@ Astro.response.headers.set("Cache-Control", cache_control(300, { failed, partial
 		font-size: var(--text-xs);
 	}
 	.pager a {
-		display: inline-flex;
-		align-items: center;
-		min-height: var(--section);
 		color: var(--accent);
-		text-decoration: underline;
 	}
 </style>
