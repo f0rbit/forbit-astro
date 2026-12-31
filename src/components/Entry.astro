@@ -1,0 +1,22 @@
+---
+import { format_date } from "../lib/time";
+
+interface Props {
+	href: string;
+	subject: string;
+	/** ISO timestamp for the first column. */
+	date?: string;
+	/** First column when the row is named rather than dated. */
+	name?: string;
+	meta?: string;
+}
+
+const { href, subject, date, name, meta } = Astro.props;
+---
+
+<a class="entry" href={href}>
+	{date && <time datetime={date}>{format_date(date)}</time>}
+	{name && <b>{name}</b>}
+	<span class="subject">{subject}</span>
+	{meta && <span class="meta">{meta}</span>}
+</a>

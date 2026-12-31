@@ -11,19 +11,17 @@ type Check = {
 	inspectBody?: (body: string) => string | undefined;
 };
 
-// Each rendered timeline row carries this attribute (src/components/activity/Timeline.astro).
+// Each rendered activity row carries this attribute (src/components/Events.astro).
 const ACTIVITY_EVENT = 'data-testid="activity-event"';
 
-// A row that names no commit (sha link, or a commit list) is a bare title with no repo: the
-// merged-PR regression that rendered "<title>" alone. Every row must carry one of these.
-const ROW_MARKERS = ["activity-hash", "commit-entry-hash"];
+// A row that names no commit sha is a bare title with no repo: the merged-PR regression that
+// rendered "<title>" alone. Every row must carry this.
+const ROW_MARKERS = ["activity-hash"];
 
 function rows_without_commit(body: string): string | undefined {
 	const rows = body.split(ACTIVITY_EVENT).slice(1);
 	const bare = rows.filter((row) => !ROW_MARKERS.some((marker) => row.includes(marker)));
-	return bare.length
-		? `${bare.length.toString()}/${rows.length.toString()} activity rows lack a sha link or commit list`
-		: undefined;
+	return bare.length ? `${bare.length.toString()}/${rows.length.toString()} activity rows lack a sha` : undefined;
 }
 
 export async function main() {

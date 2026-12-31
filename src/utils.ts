@@ -5,9 +5,6 @@ import type { AppProviders, ProviderError, Result } from "./providers/types";
 
 import { timeline_since, to_feed_items, type FeedItem } from "./lib/activity";
 
-export { format_duration } from "./lib/time";
-export { get_timeline } from "./lib/activity";
-
 const DEFAULT_TTL_SECONDS = 10 * 60; // 10 minutes, fallback for any uncategorised cache name
 
 const TTL_SECONDS = {

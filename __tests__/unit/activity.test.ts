@@ -1,20 +1,9 @@
 import { describe, it, expect } from "bun:test";
 import { ProfileTimelineResponseSchema } from "@devpad/api/schema/media";
-import {
-	commit_events,
-	events_for_repo,
-	get_timeline,
-	timeline_since,
-	to_feed_items,
-	type TimelineEvent,
-} from "../../src/lib/activity";
+import { commit_events, events_for_repo, timeline_since, to_feed_items } from "../../src/lib/activity";
 import { PROFILE_TIMELINE_RAW, EXPECTED_FEED_ITEMS } from "../fixtures/profile-timeline";
-import golden from "../fixtures/get-timeline.golden.json";
 
 const response = ProfileTimelineResponseSchema.parse(PROFILE_TIMELINE_RAW);
-
-// get-timeline.golden.json is get_timeline's output over EXPECTED_FEED_ITEMS (reviewed by hand when regenerated).
-const as_json = (events: TimelineEvent[]) => JSON.stringify(events, null, "\t");
 
 describe("to_feed_items", () => {
 	it("flattens devpad's groups into forbit's feed shape, newest first", () => {
@@ -93,32 +82,6 @@ describe("to_feed_items", () => {
 	});
 });
 
-describe("get_timeline (golden)", () => {
-	const items = EXPECTED_FEED_ITEMS;
-
-	it("groups by project within 3 days", () => {
-		expect(as_json(get_timeline(items, true))).toBe(JSON.stringify(golden.grouped, null, "\t"));
-	});
-
-	it("passes items through unchanged when not grouping", () => {
-		expect(as_json(get_timeline(items, false))).toBe(JSON.stringify(golden.ungrouped, null, "\t"));
-	});
-
-	it("groups consecutive merged PRs in one repo with that repo's commits", () => {
-		const [first] = get_timeline(to_feed_items(response.data.groups), true);
-		expect(first.category).toBe("COMMITS");
-		expect(first.title).toBe("4 commits to f0rbit/devpad");
-		const commits = first.category === "COMMITS" ? first.commits : [];
-		expect(commits.map((c) => c.title)).toEqual([
-			"fix: grouping",
-			"feat: media timeline",
-			"docs: notes",
-			"chore: bump",
-		]);
-		expect(commits.every((c) => c.sha.length > 0 && c.permalink.includes(c.sha))).toBe(true);
-	});
-});
-
 describe("commit_events", () => {
 	it("counts a merged PR's own commits (at least one) and never an unmerged PR's", () => {
 		const commits = commit_events(to_feed_items(response.data.groups));
@@ -131,10 +94,7 @@ describe("commit_events", () => {
 
 describe("events_for_repo", () => {
 	it("keeps commits (including merged PRs) whose permalink is inside the repo", () => {
-		const events = events_for_repo(
-			get_timeline(to_feed_items(response.data.groups), false),
-			"https://github.com/acme/widgets",
-		);
+		const events = events_for_repo(to_feed_items(response.data.groups), "https://github.com/acme/widgets");
 		expect(events.map((e) => e.title)).toEqual(["feat: knob", "feat: dial", "feat: widgets v1"]);
 	});
 });

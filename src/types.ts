@@ -2,19 +2,6 @@
 
 export type { Project } from "@devpad/api";
 
-export const PROJECT_STATUS = {
-	DEVELOPMENT: "DEVELOPMENT",
-	RELEASED: "RELEASED",
-	STOPPED: "STOPPED",
-	LIVE: "LIVE",
-	FINISHED: "FINISHED",
-	PAUSED: "PAUSED",
-	ABANDONED: "ABANDONED",
-} as const;
-
-// eslint-disable-next-line @typescript-eslint/naming-convention -- companion type shares the const's name deliberately (const-object + derived-union-type pattern)
-export type PROJECT_STATUS = (typeof PROJECT_STATUS)[keyof typeof PROJECT_STATUS];
-
 export const PROJECT_VISIBILITY = {
 	PUBLIC: "PUBLIC",
 	PRIVATE: "PRIVATE",
@@ -47,14 +34,6 @@ export const SKILL_EVENT_TYPE = {
 	LEARN: "LEARN",
 	MASTER: "MASTER",
 };
-
-export function sort_skill_event(a: SkillEventType, b: SkillEventType) {
-	if (a == SKILL_EVENT_TYPE.BEGIN) return -1;
-	if (a == SKILL_EVENT_TYPE.MASTER) return 1;
-	if (b == SKILL_EVENT_TYPE.BEGIN) return 1;
-	if (b == SKILL_EVENT_TYPE.MASTER) return -1;
-	return 0;
-}
 
 export type Skill = (typeof SKILL)[keyof typeof SKILL];
 

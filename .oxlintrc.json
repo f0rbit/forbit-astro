@@ -21,7 +21,7 @@
 			}
 		},
 		{
-			"files": ["src/layouts/Page.astro"],
+			"files": ["src/layouts/Page.astro", "src/pages/**/*.astro"],
 			"rules": {
 				"import/no-unassigned-import": "off"
 			}

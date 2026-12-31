@@ -1,76 +1,44 @@
 ---
-import Page from '../layouts/Page.astro'
-import PromptLine from '../components/PromptLine.astro'
-import ProjectList from '../components/projects/ProjectList.astro'
-import { get_projects, type AppLocals } from '../utils'
+import Page from "../layouts/Page.astro";
+import Entry from "../components/Entry.astro";
+import Notice from "../components/Notice.astro";
+import { NOTICES } from "../lib/notices";
+import { get_projects, type AppLocals } from "../utils";
 
-const projects = (await get_projects(Astro.locals as AppLocals)).toSorted((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()) || null;
-const invalid = projects.length === 0
-
-export const prerender = false
-
-// No per-visitor state on this route — safe for the edge to cache briefly. An empty
-// list usually means the upstream failed, so it is not stored.
-Astro.response.headers.set('Cache-Control', invalid ? 'no-store' : 'public, s-maxage=300, stale-while-revalidate=86400')
+const projects = (await get_projects(Astro.locals as AppLocals)).toSorted(
+	(a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime(),
+);
+// An empty list means the upstream failed, so it is neither indexed nor stored.
+const failed = projects.length === 0;
+if (failed) Astro.response.status = 503;
+Astro.response.headers.set("Cache-Control", failed ? "no-store" : "public, s-maxage=300, stale-while-revalidate=86400");
 ---
 
-<Page title="Projects" description="A list of all my projects, including specifcation and recent activity" keywords={["projects", "programming", "software engineer", "side projects", "web dev side projects", "tech journey"]} canonical='https://forbit.dev/projects' ogImage="https://forbit.dev/og/default.png">
-    <div class="stack">
-        {
-            invalid ? (
-                <p class="text-muted" style="text-align: center;">Invalid response from Projects API</p>
-            ) : (
-                <>
-                    <div class="row row-between projects-header">
-                        <div>
-                            <PromptLine cmd="ls --projects" />
-                            <h1 class="projects-title">Projects</h1>
-                        </div>
-                        <span class="text-sm text-muted"># {projects.length} repositories</span>
-                    </div>
-
-                    <div class="cluster projects-filters">
-                        <span class="filter-chip filter-chip--active">--all</span>
-                        <span class="filter-chip">--in-dev</span>
-                        <span class="filter-chip">--finished</span>
-                        <span class="filter-chip">--released</span>
-                        <span class="filter-chip">--lang=all</span>
-                    </div>
-
-                    <main class="grid grid-3">
-                        <ProjectList projects={projects} select={null} />
-                    </main>
-
-                    <PromptLine cmd="" cursor={true} />
-                </>
-            )
-        }
-    </div>
+<Page
+	title="Projects"
+	description="A list of all my projects, including specifcation and recent activity"
+	keywords={["projects", "programming", "software engineer", "side projects", "web dev side projects", "tech journey"]}
+	canonical="https://forbit.dev/projects"
+	ogImage="https://forbit.dev/og/default.png"
+	noindex={failed}
+>
+	<header class="page-top spread">
+		<h1 class="display">projects</h1>
+		<a class="text-sm" href="/timeline">all repositories by day →</a>
+	</header>
+	{
+		failed ? (
+			<Notice {...NOTICES.projects} />
+		) : (
+			<section class="work">
+				{projects.map((project) => (
+					<Entry
+						href={`/projects/${project.project_id}`}
+						name={project.name}
+						subject={project.description ?? ""}
+					/>
+				))}
+			</section>
+		)
+	}
 </Page>
-
-<style>
-    .projects-header {
-        align-items: flex-end;
-    }
-    .projects-title {
-        font-size: var(--text-3xl);
-        font-weight: 700;
-        letter-spacing: -0.02em;
-        margin-top: var(--space-xs);
-    }
-    .projects-filters {
-        margin-bottom: var(--space-xs);
-    }
-    .filter-chip {
-        font-size: var(--text-xs);
-        padding: 0.35rem 0.7rem;
-        border-radius: var(--radius);
-        border: 1px solid var(--term-border-inner);
-        color: var(--fg-muted);
-        font-family: var(--font-mono);
-    }
-    .filter-chip--active {
-        border-color: var(--accent);
-        color: var(--accent);
-    }
-</style>

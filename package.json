@@ -21,33 +21,26 @@
 		"fmt:check": "oxfmt --check ."
 	},
 	"dependencies": {
-		"@astrojs/cloudflare": "^11.2.0",
-		"@astrojs/sitemap": "3.6.0",
-		"@astrojs/solid-js": "^3.0.2",
-		"@devpad/api": "2.6.27",
+		"@astrojs/cloudflare": "14.4.11",
+		"@astrojs/sitemap": "3.7.8",
+		"@astrojs/solid-js": "8.0.1",
+		"@devpad/api": "2.6.46",
 		"@f0rbit/pulse-client": "^0.0.1",
-		"@f0rbit/ui": "0.2.0",
-		"astro": "^4.10.3",
-		"astro-icon": "^1.1.0",
-		"astro-navbar": "^2.3.0",
-		"lucide-astro": "^0.295.0",
+		"@f0rbit/ui": "1.4.2",
+		"@solidjs/web": "2.0.6",
+		"astro": "7.5.5",
 		"remark": "^14.0.3",
 		"remark-html": "^15.0.2",
-		"solid-js": "^1.7.11",
-		"solidjs-typewriter": "^0.0.8",
+		"solid-js": "2.0.6",
 		"workers-og": "^0.0.27"
 	},
 	"devDependencies": {
-		"@astrojs/check": "^0.9.9",
+		"@astrojs/check": "0.9.12",
 		"@cloudflare/workers-types": "^4.20260508.1",
 		"@f0rbit/lint": "0.2.0",
-		"@iconify-json/ri": "^1.1.20",
-		"@iconify-json/simple-icons": "^1.1.94",
-		"@iconify-json/tabler": "^1.1.106",
 		"@types/bun": "^1.3.13",
 		"@types/node": "^20.5.6",
-		"@types/react": "^18.2.21",
 		"typescript": "^5.2.2",
-		"wrangler": "^4.52.1"
+		"wrangler": "^4.125.0"
 	}
 }

@@ -1,167 +1,68 @@
 ---
-import remarkHtml from "remark-html";
+import "@f0rbit/ui/styles/prose";
 import Page from "../../../layouts/Page.astro";
-import PromptLine from "../../../components/PromptLine.astro";
-import type { BlogGroup } from "../../../types";
-const { group, slug } = Astro.params;
-import { get_blog_post, get_blog_post_html, get_blog_posts, type AppLocals } from "../../../utils";
-import { remark } from "remark";
-import PublishTime from "../../../components/blog/PublishTime.tsx";
-import { post_category, read_minutes } from "../../../components/blog/BlogCard.astro";
+import Notice from "../../../components/Notice.astro";
 import { article_json_ld } from "../../../lib/json-ld";
-import { ArrowLeft, ChevronRight, Calendar, Clock, ExternalLink } from "lucide-astro";
+import { read_minutes, render_markdown } from "../../../lib/markdown";
+import { NOTICES } from "../../../lib/notices";
+import { format_date } from "../../../lib/time";
+import { BLOG_GROUP, type BlogGroup } from "../../../types";
+import { get_blog_post, get_blog_post_html, get_blog_posts, type AppLocals } from "../../../utils";
 
-const post = await get_blog_post(Astro.locals as AppLocals, group as BlogGroup, slug as string);
+const locals = Astro.locals as AppLocals;
+const group = Astro.params.group as BlogGroup;
+const slug = Astro.params.slug as string;
 
-// Cache the rendered HTML (not just the raw markdown) so repeat requests
-// within the SWR TTL skip the remark parse entirely — see get_blog_post_html
-// in utils.ts, which reuses the same lib/cache.ts SWR infra as the post data.
-const html = post
-	? await get_blog_post_html(Astro.locals as AppLocals, group as BlogGroup, slug as string, async () => {
-			const file = await remark().use(remarkHtml).process(post.content);
-			return file.toString();
-		})
-	: "";
+const post = await get_blog_post(locals, group, slug);
+const posts = await get_blog_posts(locals);
+const html = post ? await get_blog_post_html(locals, group, slug, () => render_markdown(post.content)) : "";
 
-const posts = await get_blog_posts(Astro.locals as AppLocals);
-const current_index = posts.findIndex((p) => p.group === group && p.slug === slug);
-const prev_post = current_index >= 0 ? posts[current_index + 1] : undefined;
-const next_post = current_index > 0 ? posts[current_index - 1] : undefined;
+const index = posts.findIndex((p) => p.group === group && p.slug === slug);
+const older = index >= 0 ? posts[index + 1] : undefined;
+const newer = index > 0 ? posts[index - 1] : undefined;
 
-const category = post ? post_category(post) : undefined;
-const minutes = post ? read_minutes(post.content) : 0;
-
-export const prerender = false;
-
-// No per-visitor state on this route (no auth/cookies/personalisation — all
-// data comes from Astro.locals.providers), so the edge can safely cache the
-// response. s-maxage mirrors the blog/blog-html SWR TTL (1800s). A miss is never
-// stored: the post may be about to be published, or the upstream may be down.
+// Only a group that loaded can say a post does not exist; an empty one is an upstream failure.
+const known_group = Object.values(BLOG_GROUP).includes(group);
+const unavailable = !post && known_group && !posts.some((p) => p.group === group);
+if (!post) Astro.response.status = unavailable ? 503 : 404;
 Astro.response.headers.set("Cache-Control", post ? "public, s-maxage=1800, stale-while-revalidate=86400" : "no-store");
 
-const title = post && post.title ? post.title : "Blog Post";
-const canonical = `https://forbit.dev/blog/${group}/${slug}`;
-const og_image = `https://forbit.dev/og/blog/${group}/${slug}.png`;
-const jsonLd = post ? article_json_ld(post, canonical, og_image) : undefined;
+const missing = unavailable ? NOTICES.posts : NOTICES.not_found;
+const canonical = post ? `https://forbit.dev/blog/${group}/${slug}` : undefined;
+const og_image = post ? `https://forbit.dev/og/blog/${group}/${slug}.png` : undefined;
 ---
 
 <Page
-	title={title}
-	description={post?.description ?? "Blog Post"}
+	title={post?.title ?? missing.title}
+	description={post?.description ?? missing.text}
 	canonical={canonical}
 	ogImage={og_image}
-	ogType="article"
-	jsonLd={jsonLd}
+	ogType={post ? "article" : "website"}
+	jsonLd={post && canonical && og_image ? article_json_ld(post, canonical, og_image) : undefined}
+	noindex={!post}
+	interior={Boolean(post)}
 >
-	<div class="blog-post-column">
-		{
-			!post || !category ? (
-				<p>Error fetching blog post</p>
-			) : (
-				<>
-					<a href="/blog" class="row row-sm back-link text-sm text-subtle">
-						<ArrowLeft size={15} />
-						cd ~/blog
-					</a>
-
-					<PromptLine cmd={`cat ${post.slug}.md`} />
-					<h1 class="post-title" transition:name={"title-" + post.slug}>
-						{post.title}
-					</h1>
-					<div class="row row-between post-meta font-mono text-sm text-subtle">
-						<div class="row row-sm post-meta-group">
-							<span class="row row-sm">
-								<Calendar size={13} />
-								<PublishTime client:visible date={post.published_at} />
-							</span>
-							<span class="row row-sm">
-								<Clock size={13} />
-								{minutes} min read
-							</span>
-							<span class:list={["post-category", category.class_name]}>{category.label}</span>
-						</div>
-						{post.url && (
-							<a href={post.url} class="row row-sm original-link">
-								<ExternalLink size={13} />
-								open on {category.label}
-							</a>
-						)}
-					</div>
-
-					<article class="post-prose" set:html={html} />
-
-					<div class="row row-between post-nav text-sm">
-						{prev_post ? (
-							<a href={`/blog/${prev_post.group}/${prev_post.slug}`} class="lift row row-sm post-nav-link">
-								<ArrowLeft size={15} />
-								{prev_post.title}
-							</a>
-						) : (
-							<span />
-						)}
-						{next_post ? (
-							<a href={`/blog/${next_post.group}/${next_post.slug}`} class="lift row row-sm post-nav-link">
-								{next_post.title}
-								<ChevronRight size={15} />
-							</a>
-						) : (
-							<span />
-						)}
-					</div>
-				</>
-			)
-		}
-	</div>
+	{
+		post ? (
+			<div class="centered">
+				<a class="text-sm" href="/blog">
+					← writing
+				</a>
+				<header class="intro">
+					<h1 class="display">{post.title}</h1>
+					<p class="meta">
+						<time datetime={post.published_at}>{format_date(post.published_at)}</time> &nbsp; / &nbsp;{" "}
+						{read_minutes(post.content)} min
+					</p>
+				</header>
+				<article class="prose" set:html={html} />
+				<nav class="endnote spread">
+					{older ? <a href={`/blog/${older.group}/${older.slug}`}>← {older.title}</a> : <span />}
+					{newer && <a href={`/blog/${newer.group}/${newer.slug}`}>{newer.title} →</a>}
+				</nav>
+			</div>
+		) : (
+			<Notice {...missing} display />
+		)
+	}
 </Page>
-
-<style>
-	.blog-post-column {
-		max-width: 74ch;
-		margin-inline: auto;
-	}
-	.back-link {
-		text-decoration: none;
-		margin-bottom: var(--space-md);
-	}
-	.post-title {
-		font-size: var(--text-4xl);
-		line-height: 1.1;
-		margin-bottom: var(--space-sm);
-	}
-	.post-meta {
-		padding-bottom: var(--space-md);
-		border-bottom: 1px solid var(--term-border-inner);
-		margin-bottom: var(--space-lg);
-		flex-wrap: wrap;
-		row-gap: var(--space-xs);
-	}
-	.post-meta-group {
-		flex-wrap: wrap;
-		row-gap: var(--space-xs);
-	}
-	.post-category {
-		color: var(--term-link);
-	}
-	.post-category.category-devto {
-		color: var(--term-gray-72);
-	}
-	.original-link {
-		text-decoration: none;
-	}
-
-	.post-prose {
-		font-size: var(--text-md, 1rem);
-		line-height: 1.75;
-		color: var(--term-gray-85);
-	}
-
-	.post-nav {
-		margin-top: var(--space-lg);
-		border-top: 1px solid var(--term-border-inner);
-		padding-top: var(--space-md);
-	}
-	.post-nav-link {
-		color: var(--fg-muted);
-		text-decoration: none;
-	}
-</style>

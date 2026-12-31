@@ -1,24 +1,75 @@
 ---
-import ProjectPage from '../../components/projects/ProjectPage.astro'
-import Page from '../../layouts/Page.astro'
-import { get_project, type AppLocals } from '../../utils'
-const { project_id } = Astro.params
+import "@f0rbit/ui/styles/prose";
+import Page from "../../layouts/Page.astro";
+import Breadcrumb from "../../components/Breadcrumb.astro";
+import Events from "../../components/Events.astro";
+import Notice from "../../components/Notice.astro";
+import { events_for_repo } from "../../lib/activity";
+import { render_markdown } from "../../lib/markdown";
+import { NOTICES } from "../../lib/notices";
+import { fetch_timeline, get_project_html, get_projects, type AppLocals } from "../../utils";
 
-// fetch the project from api
-const project = project_id ? await get_project(Astro.locals as AppLocals, project_id) : null
+const locals = Astro.locals as AppLocals;
+const { project_id } = Astro.params;
 
-const description = project?.description ?? (project?.name ? `Project page for ${project.name}` : `Invalid project`)
-const ogImage = `https://forbit.dev/og/project/${project_id}.png`
+// The public list is the only source (see `get_project`); its size separates absent from unavailable.
+const projects = await get_projects(locals);
+const project = projects.find((p) => p.project_id === project_id);
+const unavailable = !project && projects.length === 0;
+if (!project) Astro.response.status = unavailable ? 503 : 404;
+Astro.response.headers.set(
+	"Cache-Control",
+	project ? "public, s-maxage=3600, stale-while-revalidate=86400" : "no-store",
+);
 
-// No per-visitor state on this route (no auth/cookies/personalisation — all
-// data comes from Astro.locals.providers), so the edge can safely cache the
-// response. s-maxage mirrors the project/project-html SWR TTL (3600s). A miss is never
-// stored: the project may be about to be published, or the upstream may be down.
-Astro.response.headers.set('Cache-Control', project ? 'public, s-maxage=3600, stale-while-revalidate=86400' : 'no-store')
+const specification = project?.specification;
+const html =
+	project && specification
+		? await get_project_html(locals, project.project_id, () => render_markdown(specification))
+		: "";
+const repo_url = project?.repo_url;
+const commits = repo_url ? events_for_repo(await fetch_timeline(locals, Date.now()), repo_url).slice(0, 10) : [];
+
+const missing = unavailable ? NOTICES.projects : NOTICES.not_found;
+const description = project ? (project.description ?? `Project page for ${project.name}`) : missing.text;
 ---
 
-<Page title={project?.name ?? '404'} description={description} canonical={`https://forbit.dev/projects/${project_id}`} ogImage={ogImage}>
-    <div class="stack" style="overflow-x: hidden;">
-        {project ? <ProjectPage project={project} /> : <p class="text-muted" style="text-align: center;">Invalid Project!</p>}
-    </div>
+<Page
+	title={project?.name ?? missing.title}
+	description={description}
+	canonical={project ? `https://forbit.dev/projects/${project.project_id}` : undefined}
+	ogImage={project ? `https://forbit.dev/og/project/${project.project_id}.png` : undefined}
+	noindex={!project}
+	interior={Boolean(project)}
+>
+	{
+		project ? (
+			<>
+				<Breadcrumb parent={{ label: "projects", href: "/projects" }} current={project.name} />
+				<header class="intro">
+					<h1 class="display">{project.name}</h1>
+					{project.description && <p class="opening">{project.description}</p>}
+					<nav class="cluster jump" aria-label="Project links">
+						{repo_url && <a href={repo_url}>repository ↗</a>}
+						{project.link_url && <a href={project.link_url}>{project.link_text ?? "Live"} ↗</a>}
+					</nav>
+				</header>
+				{!repo_url && <p class="text-sm text-subtle">No public repository linked.</p>}
+				{commits.length > 0 && (
+					<section class="block">
+						<header class="chapter">
+							<h2>recent commits</h2>
+						</header>
+						<Events commits={commits} />
+					</section>
+				)}
+				{html && <article class="prose block" set:html={html} />}
+				<nav class="endnote">
+					<a href="/projects">← all projects</a>
+				</nav>
+			</>
+		) : (
+			<Notice {...missing} display />
+		)
+	}
 </Page>

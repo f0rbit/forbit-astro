@@ -170,7 +170,7 @@ const CACHEABLE_PATH = /^\/(projects(\/[^/]+)?|blog(\/[^/]+\/[^/]+)?)$/;
 
 export const onRequest = defineMiddleware(async (context, next) => {
 	// ...existing provider/cache wiring...
-	const cache = resolve_cache(context.locals.runtime);
+	const cache = resolve_cache();
 	const url = new URL(context.request.url);
 
 	if (cache && context.request.method === "GET" && CACHEABLE_PATH.test(url.pathname)) {

@@ -1,9 +1,8 @@
 import type { CommitGroup, DateGroup, TimelineItem } from "@devpad/api";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const GROUP_WINDOW_MS = 3 * DAY_MS;
 
-/** How far back forbit asks devpad for activity: the /timeline heatmap shows 52 weeks. */
+/** How far back forbit asks devpad for activity: a year of public history. */
 export const TIMELINE_WINDOW_DAYS = 365;
 
 export type FeedCommit = {
@@ -20,16 +19,6 @@ export type FeedCommit = {
 
 /** Every feed row is a commit: merged PRs become their merge commit, unmerged PRs are dropped. */
 export type FeedItem = FeedCommit;
-
-export type CommitsEvent = {
-	category: "COMMITS";
-	commits: FeedCommit[];
-	date: number;
-	title: string;
-	project: string;
-};
-
-export type TimelineEvent = FeedItem | CommitsEvent;
 
 type RepoName = { owner: string; project: string };
 
@@ -89,7 +78,7 @@ function dedupe_by_sha(items: FeedItem[]): FeedItem[] {
 
 /**
  * Flattens devpad's date/commit groups back into forbit's flat feed shape, newest first.
- * devpad's grouping is deliberately discarded: `get_timeline` owns forbit's grouping.
+ * devpad's grouping is deliberately discarded.
  * Merged pull requests become a commit row for their merge commit; open and closed PRs and
  * non-GitHub item types (posts, videos, ...) are dropped. Rows are unique by sha.
  */
@@ -112,53 +101,7 @@ export function timeline_since(now_ms: number): string {
 	return new Date(now_ms - TIMELINE_WINDOW_DAYS * DAY_MS).toISOString().slice(0, 10);
 }
 
-function repo_label(commit: FeedCommit): string {
-	return commit.owner ? `${commit.owner}/${commit.project}` : commit.project;
-}
-
-function commits_event(commits: FeedCommit[]): CommitsEvent {
-	const newest_first = commits.toReversed();
-	const oldest = commits[0];
-	const newest = commits[commits.length - 1];
-	return {
-		category: "COMMITS",
-		commits: newest_first,
-		date: newest.date,
-		title: `${commits.length.toString()} commits to ${repo_label(oldest)}`,
-		project: oldest.project,
-	};
-}
-
-type GroupState = { events: TimelineEvent[]; run: FeedCommit[] };
-
-function flush(state: GroupState): TimelineEvent[] {
-	return state.run.length > 0 ? [...state.events, commits_event(state.run)] : state.events;
-}
-
-function joins_run(run: FeedCommit[], commit: FeedCommit): boolean {
-	if (run.length === 0) return true;
-	const last = run[run.length - 1];
-	return commit.project === run[0].project && commit.date - last.date <= GROUP_WINDOW_MS;
-}
-
-function step(state: GroupState, item: FeedItem, group_commits: boolean): GroupState {
-	if (!group_commits) return { events: [...state.events, item], run: [] };
-	if (joins_run(state.run, item)) return { events: state.events, run: [...state.run, item] };
-	return { events: flush(state), run: [item] };
-}
-
-/**
- * forbit's own grouping: consecutive commits to the same project within 3 days of the previous one
- * collapse into one COMMITS event. Input and output are newest first.
- */
-export function get_timeline(activities: FeedItem[], group_commits: boolean): TimelineEvent[] {
-	const final = activities
-		.toReversed()
-		.reduce<GroupState>((state, item) => step(state, item, group_commits), { events: [], run: [] });
-	return flush(final).toReversed();
-}
-
-/** The project page shows only events whose permalink points into the project's repo. */
-export function events_for_repo(events: TimelineEvent[], repo_url: string): TimelineEvent[] {
-	return events.filter((event) => event.category !== "COMMITS" && event.permalink.includes(repo_url));
+/** The project page shows only commits whose permalink points into the project's repo. */
+export function events_for_repo(items: FeedItem[], repo_url: string): FeedItem[] {
+	return items.filter((item) => item.permalink.includes(repo_url));
 }

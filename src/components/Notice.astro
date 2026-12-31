@@ -1,0 +1,14 @@
+---
+import type { NoticeCopy } from "../lib/notices";
+
+type Props = NoticeCopy;
+
+const { title, text, href, link, label, failure = false, display = false } = Astro.props;
+---
+
+<section class:list={["notice", { failure }]}>
+	{label && <span class="meta">{label}</span>}
+	{display ? <h1 class="display">{title}</h1> : <h2>{title}</h2>}
+	<p>{text}</p>
+	<a href={href}>{link}</a>
+</section>

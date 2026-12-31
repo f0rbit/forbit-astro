@@ -1,6 +1,14 @@
 ---
-import "@f0rbit/ui/styles";
-import "../styles/terminal.css";
+import "../styles/base.css";
+import Footer from "../components/Footer.astro";
+import Header from "../components/Header.astro";
+import type { PulseConfig } from "../lib/pulse";
+import { BUILD_SHA } from "../lib/build-sha";
+import {
+	PUBLIC_PULSE_INGEST_URL,
+	PUBLIC_PULSE_PROJECT_ID,
+	PUBLIC_PULSE_INGEST_KEY,
+} from "astro:env/server";
 
 interface Props {
 	title: string;
@@ -10,17 +18,9 @@ interface Props {
 	ogImage?: string;
 	ogType?: string;
 	jsonLd?: Record<string, unknown>;
+	noindex?: boolean;
+	interior?: boolean;
 }
-
-import Footer from "../components/Footer.astro";
-import TerminalWindow from "../components/TerminalWindow.astro";
-import type { PulseConfig } from "../lib/pulse";
-import { BUILD_SHA } from "../lib/build-sha";
-import {
-	PUBLIC_PULSE_INGEST_URL,
-	PUBLIC_PULSE_PROJECT_ID,
-	PUBLIC_PULSE_INGEST_KEY,
-} from "astro:env/server";
 
 const pulse_config: PulseConfig = {
 	endpoint: PUBLIC_PULSE_INGEST_URL,
@@ -31,22 +31,33 @@ const pulse_config: PulseConfig = {
 const pulse_ready = Boolean(pulse_config.endpoint && pulse_config.project_id && pulse_config.ingest_key);
 const pulse_ready_config = pulse_ready ? pulse_config : null;
 
-const { title, description, keywords = [], canonical = null, ogImage = null, ogType = 'website', jsonLd = null } = Astro.props;
-import "../global.css";
+const {
+	title,
+	description,
+	keywords = [],
+	canonical = null,
+	ogImage = null,
+	ogType = "website",
+	jsonLd = null,
+	noindex = false,
+	interior = false,
+} = Astro.props;
 ---
 
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="en" data-theme="dark">
 	<head>
 		<title>{title}</title>
 		<meta charset="UTF-8" />
 		{keywords.length > 0 ? <meta name="keywords" content={keywords.join(", ")} /> : null}
 		<meta name="title" content={title} />
 		<meta name="author" content="forbit" />
-		<meta name="description" content={description}>
-		<meta name="viewport" content="width=device-width" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.png" />
+		<meta name="description" content={description} />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		{noindex && <meta name="robots" content="noindex" />}
+		<link rel="icon" type="image/png" href="/favicon.png" />
 		<link rel="sitemap" href="/sitemap-index.xml" />
+		<link rel="alternate" type="application/rss+xml" title="forbit.dev · writing" href="/rss.xml" />
 		{canonical ? <link rel="canonical" href={canonical} /> : null}
 		<meta name="generator" content={Astro.generator} />
 
@@ -76,20 +87,11 @@ import "../global.css";
 			import "../lib/pulse";
 		</script>
 	</head>
-	<body>
-        <div class="page-shell" style="min-height: calc(100vh - 64px); padding-block: 0 1rem;">
-            <TerminalWindow>
-                <slot />
-            </TerminalWindow>
-        </div>
-        <div class="block">
-            <Footer />
-        </div>
+	<body class="shell">
+		<Header />
+		<main class:list={[{ interior }]}>
+			<slot />
+		</main>
+		<Footer />
 	</body>
 </html>
-
-<style>
-	.page-shell {
-		margin-inline: auto;
-	}
-</style>

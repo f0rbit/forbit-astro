@@ -3,7 +3,7 @@
 	"compilerOptions": {
 		"esModuleInterop": true,
 		"jsx": "preserve",
-		"jsxImportSource": "solid-js",
+		"jsxImportSource": "@solidjs/web",
 		"types": ["./worker-configuration.d.ts", "@types/bun"]
 	},
 	"exclude": ["node_modules", "dist", "eslint.config.ts"]

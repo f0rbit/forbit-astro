@@ -21,7 +21,7 @@ recommendations that were evaluated but not implemented.
   `src/middleware.ts`'s `onRequest`.
 - The single TTFB lever already in place is the SWR edge cache:
   `src/lib/cache.ts`'s `cached_fetch`, backed by the Workers Cache API
-  (`context.locals.runtime.caches.default`, resolved in
+  (the global `caches.default`, resolved in
   `src/middleware.ts:resolve_cache`). `src/utils.ts:27` (`get_cached`) wraps
   every provider call with a **600-second TTL**
   (`DEFAULT_TTL_SECONDS = 10 * 60` at `src/utils.ts:7`) and stale-while-
