@@ -239,40 +239,6 @@ describe("cached_fetch SWR semantics", () => {
 		expect(calls).toBe(2);
 	});
 
-	it("failureTtlSeconds overrides the default failure window", async () => {
-		const cache = make_fake_cache();
-		const ctx = make_fake_ctx();
-		let calls = 0;
-		const fetcher = async (): Promise<Result<string[], ProviderError>> => {
-			calls++;
-			return err({ code: "boom", message: "failure" });
-		};
-
-		const first = await read({
-			cache,
-			ctx,
-			name: "short-fail",
-			ttlSeconds: 600,
-			fetcher,
-			failureTtlSeconds: 30,
-		});
-		expect(first.ok).toBe(false);
-
-		advance(31 * 1000);
-		const second = await read({
-			cache,
-			ctx,
-			name: "short-fail",
-			ttlSeconds: 600,
-			fetcher,
-			failureTtlSeconds: 30,
-		});
-		expect(second.ok).toBe(false);
-		expect(ctx.promises.length).toBe(1);
-		await Promise.all(ctx.promises);
-		expect(calls).toBe(2);
-	});
-
 	it("a failed background refresh keeps the stale success instead of caching the failure", async () => {
 		const cache = make_fake_cache();
 		const ctx = make_fake_ctx();

@@ -10,8 +10,6 @@ export type CachedFetchOpts<T> = {
 	name: string;
 	ttlSeconds: number;
 	fetcher: () => Promise<Result<T, ProviderError>>;
-	/** How long a failed fetch is served from cache before retrying. Default 60s. */
-	failureTtlSeconds?: number;
 	/** Whether a refreshed value may overwrite the stored one. A refusal counts as a failed refresh. */
 	replaces?: (next: T, stored: T) => boolean;
 };
@@ -44,10 +42,6 @@ function is_provider_error(data: unknown): data is ProviderError {
 
 function parse_provider_error(data: unknown): ProviderError {
 	return is_provider_error(data) ? data : { code: "cached_failure", message: "cached failure was unreadable" };
-}
-
-function failure_ttl(opts: { failureTtlSeconds?: number }): number {
-	return opts.failureTtlSeconds ?? FAILURE_TTL_SECONDS;
 }
 
 async function read_entry(cache: Cache, key: Request): Promise<Entry | undefined> {
@@ -88,7 +82,7 @@ async function refresh_and_store<T>(
 	}
 	if (!result.ok) {
 		if (!stored) {
-			await store(opts.cache, key, result.error, failure_ttl(opts), {
+			await store(opts.cache, key, result.error, FAILURE_TTL_SECONDS, {
 				"X-Cached-At": fetched_at.toString(),
 				"X-Cache-Failure": "1",
 			});
@@ -105,7 +99,7 @@ const marker_key = (name: string): Request => build_key(`refresh-failed/${name}`
 
 async function backing_off<T>(opts: CachedFetchOpts<T>): Promise<boolean> {
 	const marker = await read_entry(opts.cache, marker_key(opts.name));
-	return marker !== undefined && marker.age_seconds <= failure_ttl(opts);
+	return marker !== undefined && marker.age_seconds <= FAILURE_TTL_SECONDS;
 }
 
 const to_thrown_error = (e: unknown): ProviderError => ({
@@ -124,7 +118,7 @@ async function attempt<T>(
 	console.warn(`[cache] refresh of ${opts.name} failed:`, result.error.message);
 	if (!stored) return result;
 	const marked = { "X-Cached-At": Date.now().toString() };
-	await store(opts.cache, marker_key(opts.name), null, failure_ttl(opts), marked).catch((e: unknown) => {
+	await store(opts.cache, marker_key(opts.name), null, FAILURE_TTL_SECONDS, marked).catch((e: unknown) => {
 		console.warn(`[cache] could not back off ${opts.name}:`, to_thrown_error(e).message);
 	});
 	return result;
@@ -137,7 +131,7 @@ export async function cached_fetch<T>(opts: CachedFetchOpts<T>): Promise<Result<
 
 	const data: unknown = await entry.response.json();
 	if (entry.failed) {
-		if (entry.age_seconds > failure_ttl(opts)) opts.ctx.waitUntil(attempt(opts, key));
+		if (entry.age_seconds > FAILURE_TTL_SECONDS) opts.ctx.waitUntil(attempt(opts, key));
 		return err(parse_provider_error(data));
 	}
 
