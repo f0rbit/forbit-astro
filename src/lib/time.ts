@@ -27,3 +27,7 @@ export function format_date_range(start: string | number, end: string | number):
 	if (from.day !== to.day) return `${from.day}–${last}`;
 	return last;
 }
+
+/** "1 commit", "4,183 commits". */
+export const plural = (count: number, noun: string): string =>
+	`${count.toLocaleString("en-AU")} ${noun}${count === 1 ? "" : "s"}`;

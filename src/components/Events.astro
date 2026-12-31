@@ -1,19 +1,28 @@
 ---
 import { short_name, type FeedItem } from "../lib/activity";
+import { plural } from "../lib/time";
 
 interface Props {
 	commits: FeedItem[];
 }
 
 const { commits } = Astro.props;
+
+// A merged pull request's row stands for all its commits and links to the pull request.
+const rows = commits.map(({ repo, sha, title, permalink, pr }) => ({
+	repo: short_name(repo),
+	sha: sha.slice(0, 7),
+	href: pr?.url ?? permalink,
+	title: pr ? `${title.replace(/\s*\(#\d+\)$/, "")} (#${pr.number} · ${plural(pr.commits, "commit")})` : title,
+}));
 ---
 
 {
-	commits.map((commit) => (
-		<a data-testid="activity-event" class="event" href={commit.permalink}>
-			<strong>{short_name(commit.repo)}</strong>
-			<span class="meta activity-hash">{commit.sha.slice(0, 7)}</span>
-			<span>{commit.title}</span>
+	rows.map((row) => (
+		<a data-testid="activity-event" class="event" href={row.href}>
+			<strong>{row.repo}</strong>
+			<span class="meta activity-hash">{row.sha}</span>
+			<span>{row.title}</span>
 		</a>
 	))
 }
