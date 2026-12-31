@@ -22,7 +22,10 @@ type DevtoArticle = {
 const HOST = "https://dev.to/api/articles";
 
 function devto_headers(api_key: string): RequestInit {
-	return { headers: { "api-key": api_key, accept: "application/vnd.forem.api-v1+json" } };
+	// dev.to answers 403 to requests with no User-Agent, and Workers `fetch` sends none by default.
+	return {
+		headers: { "api-key": api_key, accept: "application/vnd.forem.api-v1+json", "user-agent": "blog-reader/1.0" },
+	};
 }
 
 function devto_article_to_post(article: DevtoArticle): Post {

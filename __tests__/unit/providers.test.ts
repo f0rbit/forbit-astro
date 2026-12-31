@@ -133,6 +133,22 @@ describe("HttpDevtoProvider", () => {
 		}
 	});
 
+	it("sends a user-agent, which dev.to requires", async () => {
+		const seen: (string | null)[] = [];
+		const p = new HttpDevtoProvider({
+			apiKey: "k",
+			fetch_impl: async (_input, init) => {
+				seen.push(new Headers(init?.headers).get("user-agent"));
+				return ok_json([]);
+			},
+		});
+
+		const result = await p.listMyArticles();
+
+		expect(result.ok).toBe(true);
+		expect(seen).toEqual(["blog-reader/1.0"]);
+	});
+
 	it("preserves the existing dev.to error message on non-ok responses", async () => {
 		const p = new HttpDevtoProvider({
 			apiKey: "k",
