@@ -1,9 +1,9 @@
 import { beforeEach, afterEach } from "bun:test";
 import type { CacheCtx } from "../src/lib/cache";
-import { InMemoryDevpadProvider } from "../src/providers/devpad-in-memory";
-import { InMemoryDevtoProvider } from "../src/providers/devto-in-memory";
-import { InMemoryMediaTimelineProvider } from "../src/providers/media-timeline-in-memory";
 import type { AppProviders } from "../src/providers/types";
+import { in_memory_devpad } from "./providers/devpad-in-memory";
+import { in_memory_devto } from "./providers/devto-in-memory";
+import { in_memory_media_timeline } from "./providers/media-timeline-in-memory";
 
 type CachedEntry = { body: string; headers: Headers; stored_at: number };
 
@@ -64,14 +64,10 @@ export function make_fake_ctx(): CacheCtx & { promises: Promise<unknown>[] } {
 	};
 }
 
-export function make_fake_providers(): AppProviders & {
-	devpad: InMemoryDevpadProvider;
-	devto: InMemoryDevtoProvider;
-	mediaTimeline: InMemoryMediaTimelineProvider;
-} {
+export function make_fake_providers() {
 	return {
-		devpad: new InMemoryDevpadProvider(),
-		devto: new InMemoryDevtoProvider(),
-		mediaTimeline: new InMemoryMediaTimelineProvider(),
-	};
+		devpad: in_memory_devpad(),
+		devto: in_memory_devto(),
+		mediaTimeline: in_memory_media_timeline(),
+	} satisfies AppProviders;
 }

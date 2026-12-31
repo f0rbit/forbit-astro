@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import { HttpMediaTimelineProvider, TIMELINE_MAX_PAGES } from "../../src/providers/media-timeline";
-import { InMemoryMediaTimelineProvider } from "../../src/providers/media-timeline-in-memory";
+import { in_memory_media_timeline } from "../providers/media-timeline-in-memory";
 import type { FetchLike } from "../../src/providers/fetch-timeout";
 
 const SINCE = "2025-12-31";
@@ -88,9 +88,9 @@ describe("HttpMediaTimelineProvider window", () => {
 	});
 });
 
-describe("InMemoryMediaTimelineProvider", () => {
+describe("in_memory_media_timeline", () => {
 	it("derives the window from the response it was given", async () => {
-		const provider = new InMemoryMediaTimelineProvider();
+		const provider = in_memory_media_timeline();
 		provider.response.meta = { ...provider.response.meta, has_more: true, next_before: "2026-06-01" };
 
 		const result = await provider.fetch({ since: SINCE });
