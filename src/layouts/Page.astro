@@ -32,7 +32,7 @@ const pulse_ready = Boolean(pulse_config.endpoint && pulse_config.project_id && 
 const pulse_ready_config = pulse_ready ? pulse_config : null;
 
 const {
-	title,
+	title: page_title,
 	description,
 	keywords = [],
 	canonical = null,
@@ -42,6 +42,7 @@ const {
 	noindex = false,
 	interior = false,
 } = Astro.props;
+const title = page_title === "forbit" ? page_title : `${page_title} · forbit`;
 ---
 
 <!doctype html>
@@ -57,7 +58,7 @@ const {
 		{noindex && <meta name="robots" content="noindex" />}
 		<link rel="icon" type="image/png" href="/favicon.png" />
 		<link rel="sitemap" href="/sitemap-index.xml" />
-		<link rel="alternate" type="application/rss+xml" title="forbit.dev · writing" href="/rss.xml" />
+		<link rel="alternate" type="application/rss+xml" title="forbit · writing" href="/rss.xml" />
 		{canonical ? <link rel="canonical" href={canonical} /> : null}
 		<meta name="generator" content={Astro.generator} />
 

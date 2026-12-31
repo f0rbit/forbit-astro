@@ -46,3 +46,19 @@ Astro.response.headers.set("Cache-Control", cache_control(300, { failed, partial
 		)
 	}
 </Page>
+
+<style>
+	/* Newer and older pages of a day. */
+	.pager {
+		margin-top: var(--space-lg);
+		align-items: baseline;
+		font-size: var(--text-xs);
+	}
+	.pager a {
+		display: inline-flex;
+		align-items: center;
+		min-height: var(--section);
+		color: var(--accent);
+		text-decoration: underline;
+	}
+</style>

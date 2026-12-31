@@ -33,16 +33,16 @@ const featured = loaded_projects.ok
 ---
 
 <Page
-	title="forbit.dev"
-	description="Tom Materne, software engineer in Brisbane. I build developer tools, games & the web."
+	title="forbit"
+	description="forbit, software engineer in Brisbane. I build developer tools, games & websites."
 	canonical="https://forbit.dev"
 	ogImage="https://forbit.dev/og/default.png"
 	jsonLd={website_json_ld()}
 >
 	<header class="page-top">
-		<h1 class="display">Tom Materne</h1>
+		<h1 class="display">forbit</h1>
 		<p class="opening">
-			<a href="/about">Software engineer</a> in Brisbane. I build developer tools, games &amp; the web.
+			<a href="/about">software engineer</a> in Brisbane. i build developer tools, games &amp; websites.
 		</p>
 	</header>
 	{posts_failed && <Notice {...NOTICES.posts} />}
@@ -95,3 +95,17 @@ const featured = loaded_projects.ok
 		)
 	}
 </Page>
+
+<style>
+	/* The newest post's headline. */
+	.lead {
+		font: 500 clamp(var(--text-3xl), 5.4vw, calc(2 * var(--text-3xl))) / 1.04 var(--font);
+		letter-spacing: -0.048em;
+		text-wrap: balance;
+	}
+	@media (max-width: 768px) {
+		.lead {
+			font-size: clamp(var(--text-3xl), 9vw, calc(1.25 * var(--text-4xl)));
+		}
+	}
+</style>

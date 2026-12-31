@@ -1,5 +1,5 @@
 ---
-import "@f0rbit/ui/styles/prose";
+import "../../../styles/reading.css";
 import Page from "../../../layouts/Page.astro";
 import Notice from "../../../components/Notice.astro";
 import { cache_control } from "../../../lib/http";
@@ -49,7 +49,7 @@ const og_image = post ? `https://forbit.dev/og/blog/${group}/${slug}.png` : unde
 	{
 		post ? (
 			<div class="centered">
-				<a class="text-sm" href="/blog">
+				<a class="meta" href="/blog">
 					← writing
 				</a>
 				<header class="intro">

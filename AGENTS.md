@@ -9,8 +9,9 @@ Project-specific conventions and gotchas. Stacks on top of the global `AGENTS.md
 ## Styles and shell
 
 - The visual spec is the design record in `.plans/design/site-redesign/`. Dark only (`data-theme="dark"`, `color-scheme: dark`), device fonts, no colours beyond the library tokens.
-- `src/styles/base.css` holds the shell and shared classes in `@layer site`, the last layer. Unlayered CSS would beat the library's media queries at every width; if you override a responsive rule, re-declare its variants.
-- `@f0rbit/ui` component sources are imported by relative path into `layer(components)` in `base.css` (not public exports until f0rbit/ui#54). Prose CSS is imported only by post and project pages.
+- `src/styles/base.css` holds the shell and shared classes in `@layer site`, the last layer. Unlayered CSS would beat the library's media queries at every width; if you override a responsive rule, re-declare its variants. A page's scoped `<style>` is unlayered too, and needs `:global()` to reach elements a child component renders.
+- `.shell` remaps `--space-xl/lg/ml` and `--text-xl` to the compact scale, so use the tokens rather than fixed sizes.
+- `@f0rbit/ui` component sources are imported by relative path into `layer(components)` in `base.css` (not public exports until f0rbit/ui#54). Post and project pages import `src/styles/reading.css` (prose, reading column, end note); no other route loads prose CSS. Rules used by one screen live in that page's `<style>`.
 - Every route renders through `src/layouts/Page.astro` (`noindex`, `interior` props). Shared pieces: `Header`, `Footer`, `Notice`, `Entry`, `Events`, `Breadcrumb`; failure and 404 copy lives in `src/lib/notices.ts`.
 - All dates are UTC (`format_date` in `src/lib/time.ts`; `en-GB` `Intl` spells September "Sept").
 
@@ -52,6 +53,7 @@ Project-specific conventions and gotchas. Stacks on top of the global `AGENTS.md
 - `src/utils.ts` `TTL_SECONDS` is the single source of TTLs. Rendered markdown is cached as a string (`blog-html:<group>:<slug>`, `project-html:<id>`). Every page and feed sets its header with `cache_control` (`src/lib/http.ts`): partial data gets `s-maxage=60`, failures `no-store`.
 - `cached_fetch` keeps successes 24h: fresh to the TTL, stale-while-revalidate to twice it, then it awaits a refresh. Failures are stored 60s and never overwrite good data. A failed refresh of a stored copy leaves a separate 60s marker, so the copy is served without calling upstream. It is JSON only; OG images rely on their own `Cache-Control`.
 - `/rss.xml` and `/sitemap-index.xml` (a plain URL list at the old address) are 503 unless their lists are complete. `src/lib/xml.ts` builds and escapes them.
+- RSS renders posts itself and is cached whole under `rss`; don't route it through the per-post HTML cache (Workers Free allows 50 subrequests).
 - Project links: `post.project_ids` holds `Project.id`; `src/assets/series.ts` uses the URL name (`Project.project_id`).
 
 ## Upstreams
