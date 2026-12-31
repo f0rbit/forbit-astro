@@ -1,0 +1,71 @@
+---
+import type { Project } from "../types";
+
+interface Props {
+	name: string;
+	parts: { number: number; title: string; href: string }[];
+	/** The part being read. */
+	current: number;
+	project?: Project;
+}
+
+const { name, parts, current, project } = Astro.props;
+---
+
+<aside>
+	<details>
+		<summary>{name} · {parts.length} parts</summary>
+		{
+			parts.map(({ number, title, href }) => (
+				<a href={href} aria-current={number === current ? "page" : undefined}>
+					{number.toString().padStart(2, "0")} &nbsp; {title}
+				</a>
+			))
+		}
+	</details>
+	{
+		project && (
+			<p>
+				<span class="meta">project</span> <a href={`/projects/${project.project_id}`}>{project.name} →</a>
+			</p>
+		)
+	}
+</aside>
+
+<style>
+	aside {
+		border-top: var(--rule);
+		padding-top: var(--space-md);
+	}
+	summary,
+	a {
+		min-height: var(--section);
+		padding-block: var(--space-xs);
+		font-size: var(--text-xs);
+	}
+	summary {
+		color: var(--fg-subtle);
+		cursor: pointer;
+	}
+	a {
+		display: block;
+	}
+	details[open] {
+		background: var(--bg-alt);
+		padding: var(--space-md);
+	}
+	p {
+		margin-top: var(--space-lg);
+	}
+	p .meta {
+		display: block;
+	}
+	@media (max-width: 768px) {
+		p {
+			margin-top: var(--space-ms);
+		}
+		p > * {
+			display: inline;
+		}
+	}
+</style>

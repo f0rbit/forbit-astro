@@ -2,18 +2,33 @@
 import Page from "../layouts/Page.astro";
 import Entry from "../components/Entry.astro";
 import Notice from "../components/Notice.astro";
+import { SERIES } from "../assets/series";
 import { cache_control } from "../lib/http";
 import { read_minutes } from "../lib/markdown";
 import { NOTICES } from "../lib/notices";
-import { load_posts, type AppLocals } from "../utils";
+import { BLOG_GROUP, type Post } from "../types";
+import { load_posts, load_projects, type AppLocals } from "../utils";
 
-const loaded = await load_posts(Astro.locals as AppLocals);
+const locals = Astro.locals as AppLocals;
+const [loaded, projects] = await Promise.all([load_posts(locals), load_projects(locals)]);
 const posts = loaded.ok ? loaded.value.value : [];
 // Nothing to show while a source is down is a failure, not an empty archive.
 const failed = !loaded.ok || (!loaded.value.complete && posts.length === 0);
 if (failed) Astro.response.status = 503;
-const partial = loaded.ok && !loaded.value.complete;
+const partial = (loaded.ok && !loaded.value.complete) || !projects.ok;
 Astro.response.headers.set("Cache-Control", cache_control(300, { failed, partial }));
+
+const years = posts.reduce((map, post) => {
+	const year = new Date(post.published_at).getUTCFullYear();
+	return map.set(year, [...(map.get(year) ?? []), post]);
+}, new Map<number, Post[]>());
+
+// A series links to its project page, so only a public project gets the link.
+const series = SERIES.flatMap(({ name, project, slugs }) => {
+	const parts = posts.filter((post) => post.group === BLOG_GROUP.DEV && slugs.includes(post.slug)).length;
+	const public_project = projects.ok && projects.value.value.some((p) => p.project_id === project);
+	return parts > 0 && public_project ? [{ href: `/projects/${project}#series`, label: `${name} · ${parts} parts` }] : [];
+});
 ---
 
 <Page
@@ -26,29 +41,53 @@ Astro.response.headers.set("Cache-Control", cache_control(300, { failed, partial
 >
 	<header class="page-top spread">
 		<h1 class="display">writing</h1>
-		<a class="feed text-sm" href="/rss.xml" type="application/rss+xml">RSS feed</a>
+		<nav class="cluster" aria-label="Writing links">
+			{series.map(({ href, label }) => <a href={href}>{label}</a>)}
+			<a class="feed" href="/rss.xml" type="application/rss+xml">RSS feed</a>
+		</nav>
 	</header>
 	{failed && <Notice {...NOTICES.posts} />}
 	{!failed && posts.length === 0 && <Notice {...NOTICES.posts_empty} />}
 	{
-		posts.length > 0 && (
-			<section>
-				{posts.map((post) => (
+		[...years].map(([year, list]) => (
+			<section class="archive">
+				<header class="chapter">
+					<h2>{year}</h2>
+					<small>
+						{list.length} {list.length === 1 ? "post" : "posts"}
+					</small>
+				</header>
+				{list.map((post) => (
 					<Entry
 						href={`/blog/${post.group}/${post.slug}`}
 						date={post.published_at}
+						short
 						subject={post.title}
 						meta={`${read_minutes(post.content).toString()} min`}
 					/>
 				))}
 			</section>
-		)
+		))
 	}
 </Page>
 
 <style>
 	.feed {
 		color: var(--accent);
-		text-decoration: underline;
+	}
+	.archive {
+		margin-top: var(--space-xl);
+	}
+	.archive h2 {
+		font-size: var(--text-lg);
+		font-weight: 500;
+	}
+	.archive :global(.entry) {
+		grid-template-columns: 5rem minmax(0, 1fr) auto;
+	}
+	@media (max-width: 768px) {
+		.archive :global(.entry) {
+			grid-template-columns: minmax(0, 1fr) auto;
+		}
 	}
 </style>

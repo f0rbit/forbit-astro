@@ -2,13 +2,23 @@
 import "../../../styles/reading.css";
 import Page from "../../../layouts/Page.astro";
 import Notice from "../../../components/Notice.astro";
+import SeriesAside from "../../../components/SeriesAside.astro";
 import { cache_control } from "../../../lib/http";
 import { article_json_ld } from "../../../lib/json-ld";
 import { read_minutes, render_markdown } from "../../../lib/markdown";
 import { NOTICES } from "../../../lib/notices";
 import { format_date } from "../../../lib/time";
-import type { BlogGroup } from "../../../types";
-import { find_public, get_blog_post_html, load_post_group, load_posts, type AppLocals } from "../../../utils";
+import type { BlogGroup, Post } from "../../../types";
+import {
+	find_public,
+	get_blog_post_html,
+	load_post_group,
+	load_posts,
+	load_projects,
+	project_for_post,
+	series_for_post,
+	type AppLocals,
+} from "../../../utils";
 
 const locals = Astro.locals as AppLocals;
 const group = Astro.params.group as BlogGroup;
@@ -21,14 +31,31 @@ const found = find_public(await load_post_group(locals, group), (p) => p.slug ==
 const post = found.ok ? found.value : undefined;
 const html = post ? await get_blog_post_html(locals, group, slug, () => render_markdown(post.content)) : "";
 
+const href_of = (p: Post) => `/blog/${p.group}/${p.slug}`;
 const index = posts.findIndex((p) => p.group === group && p.slug === slug);
 const older = index >= 0 ? posts[index + 1] : undefined;
 const newer = index > 0 ? posts[index - 1] : undefined;
 
+const series = post ? series_for_post(posts, post) : undefined;
+const parts = (series?.parts ?? []).map((part) => ({
+	number: part.number,
+	// "devpad #7 - Title" lists as "Title": the series is already named.
+	title: part.post.title.replace(/^.*?#\d+\s*[-–—:·]\s*/, ""),
+	href: href_of(part.post),
+}));
+const at = parts.findIndex((part) => part.number === series?.number);
+const previous = at > 0 ? parts[at - 1] : undefined;
+const next = at >= 0 ? parts[at + 1] : undefined;
+
+// A projects outage only costs the link.
+const projects = post ? await load_projects(locals) : undefined;
+const links = post && projects?.ok ? project_for_post(projects.value.value, post) : [];
+const project = series ? links.find((p) => p.project_id === series.project) : links[0];
+
 const unavailable = !found.ok;
 if (!post) Astro.response.status = unavailable ? 503 : 404;
 // The older and newer links come from both sources.
-const partial = !all.ok || !all.value.complete;
+const partial = !all.ok || !all.value.complete || projects?.ok === false;
 Astro.response.headers.set("Cache-Control", cache_control(1800, { failed: !post, partial }));
 
 const missing = unavailable ? NOTICES.posts : NOTICES.not_found;
@@ -48,25 +75,109 @@ const og_image = post ? `https://forbit.dev/og/blog/${group}/${slug}.png` : unde
 >
 	{
 		post ? (
-			<div class="centered">
-				<a class="meta" href="/blog">
-					← writing
-				</a>
+			<div class:list={[{ centered: !series }]}>
+				{series ? (
+					<nav aria-label="Breadcrumb">
+						<ol class="breadcrumb-list">
+							<li class="breadcrumb-item">
+								<a class="breadcrumb-link" href="/blog">
+									writing
+								</a>
+							</li>
+							<li class="breadcrumb-item">
+								<span class="breadcrumb-separator">/</span>
+								{project ? (
+									<a class="breadcrumb-link" href={`/projects/${project.project_id}#series`}>
+										{series.name}
+									</a>
+								) : (
+									<span>{series.name}</span>
+								)}
+							</li>
+							<li class="breadcrumb-item">
+								<span class="breadcrumb-separator">/</span>
+								<span aria-current="page">
+									{series.number} of {parts.at(-1)?.number}
+								</span>
+							</li>
+						</ol>
+					</nav>
+				) : (
+					<a class="back small" href="/blog">
+						← writing
+					</a>
+				)}
 				<header class="intro">
 					<h1 class="display">{post.title}</h1>
 					<p class="meta">
 						<time datetime={post.published_at}>{format_date(post.published_at)}</time> &nbsp; / &nbsp;{" "}
 						{read_minutes(post.content)} min
 					</p>
+					{!series && project && (
+						<p class="meta">
+							project <a href={`/projects/${project.project_id}`}>{project.name} →</a>
+						</p>
+					)}
 				</header>
-				<article class="prose" set:html={html} />
-				<nav class="endnote spread">
-					{older ? <a href={`/blog/${older.group}/${older.slug}`}>← {older.title}</a> : <span />}
-					{newer && <a href={`/blog/${newer.group}/${newer.slug}`}>{newer.title} →</a>}
-				</nav>
+				<div class:list={[{ reading: series }]}>
+					{series && <SeriesAside name={series.name} parts={parts} current={series.number} project={project} />}
+					<div>
+						<article class="prose" set:html={html} />
+						{series ? (
+							<nav class="endnote stack" aria-label="Continue reading">
+								{previous && (
+									<p>
+										previous in the series
+										<a href={previous.href}>
+											← #{previous.number} · {previous.title}
+										</a>
+									</p>
+								)}
+								{next && (
+									<p>
+										next in the series
+										<a href={next.href}>
+											#{next.number} · {next.title} →
+										</a>
+									</p>
+								)}
+								{!next && project && (
+									<p>
+										end of the series
+										<a href={`/projects/${project.project_id}`}>what changed in {project.name} since then →</a>
+									</p>
+								)}
+							</nav>
+						) : (
+							<nav class="endnote spread" aria-label="Continue reading">
+								{older ? <a href={href_of(older)}>← {older.title}</a> : <span />}
+								{newer && <a href={href_of(newer)}>{newer.title} →</a>}
+							</nav>
+						)}
+					</div>
+				</div>
 			</div>
 		) : (
 			<Notice {...missing} display />
 		)
 	}
 </Page>
+
+<style>
+	.back {
+		font-family: var(--font);
+		text-decoration: underline;
+	}
+	.reading {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 3.1fr);
+		gap: var(--space-xl);
+		align-items: start;
+	}
+	@media (max-width: 768px) {
+		.reading {
+			grid-template-columns: minmax(0, 1fr);
+			gap: var(--space-lg);
+		}
+	}
+</style>
