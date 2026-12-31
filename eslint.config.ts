@@ -62,7 +62,7 @@ export default define_lint_config({
 			// fetch boundary is how thrown network/JSON errors become
 			// Result values (corpus-patterns). Not rewriting this to
 			// closures in a lint-baseline pass.
-			files: ["src/providers/**/*.ts", "src/lib/cache.ts", "src/lib/build-data.ts"],
+			files: ["src/providers/**/*.ts", "src/lib/cache.ts"],
 			rules: {
 				"functional/no-classes": "off",
 				"functional/no-this-expressions": "off",

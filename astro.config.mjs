@@ -1,16 +1,6 @@
 import { defineConfig, envField } from "astro/config";
 import solid from "@astrojs/solid-js";
 import cloudflare from "@astrojs/cloudflare";
-import sitemap from "@astrojs/sitemap";
-import { get_build_blog_posts, get_build_projects } from "./src/lib/build-data";
-
-const blog_posts = await get_build_blog_posts();
-const projects = await get_build_projects();
-
-const site = "https://forbit.dev";
-
-const blog_urls = blog_posts.map((post) => `${site}/blog/${post.group}/${post.slug}`);
-const project_urls = projects.map((project) => `${site}/projects/${project.project_id}`);
 
 const BUILD_SHA = process.env.WORKERS_CI_COMMIT_SHA ?? process.env.GITHUB_SHA ?? "dev";
 // Cache keys only. A publish hook rebuilds the same commit, so the SHA alone would not flush.
@@ -18,12 +8,7 @@ const BUILD_ID = `${BUILD_SHA}-${Date.now().toString()}`;
 
 // https://astro.build/config
 export default defineConfig({
-	integrations: [
-		solid(),
-		sitemap({
-			customPages: [...blog_urls, ...project_urls],
-		}),
-	],
+	integrations: [solid()],
 	output: "server",
 	adapter: cloudflare({ imageService: "passthrough" }),
 	session: false,
@@ -34,7 +19,7 @@ export default defineConfig({
 			"import.meta.env.BUILD_ID": JSON.stringify(BUILD_ID),
 		},
 	},
-	site,
+	site: "https://forbit.dev",
 	env: {
 		schema: {
 			DEVPAD_API_KEY: envField.string({

@@ -88,7 +88,6 @@ must also render at least one `data-testid="activity-event"` row, so a dead or
 misconfigured devpad media timeline fails smoke instead of shipping an empty
 feed. Exits non-zero on any failure.
 
-`/sitemap-index.xml` is emitted at build time by `@astrojs/sitemap`. Against
-`wrangler dev` of a built Worker it works. Against `astro dev` it does not.
-The smoke script auto-skips the sitemap check when `BASE_URL` is `localhost` /
-`127.0.0.1` so dev runs stay green.
+`/sitemap-index.xml` is rendered per request from the public lists, and answers
+503 while devpad or dev.to is down. The smoke script skips it when `BASE_URL` is
+`localhost` / `127.0.0.1`, where local API keys may not work.

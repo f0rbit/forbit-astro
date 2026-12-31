@@ -11,6 +11,7 @@
 		"dev:cf": "wrangler dev",
 		"typecheck": "astro check",
 		"test": "bun test",
+		"test:tz": "TZ=Australia/Brisbane bun test",
 		"check": "rm -rf dist && bun run typecheck && bun run test",
 		"gate": "bun run typecheck && bun run test && bun run lint && bun run fmt:check && bun run build",
 		"smoke": "bun run scripts/smoke.ts",
@@ -22,7 +23,6 @@
 	},
 	"dependencies": {
 		"@astrojs/cloudflare": "14.4.11",
-		"@astrojs/sitemap": "3.7.8",
 		"@astrojs/solid-js": "8.0.1",
 		"@devpad/api": "2.6.46",
 		"@f0rbit/pulse-client": "^0.0.1",
