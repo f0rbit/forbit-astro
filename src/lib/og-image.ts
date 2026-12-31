@@ -1,464 +1,143 @@
 import { ImageResponse } from "workers-og";
-import type { Project, Post, BlogGroup } from "../types";
-import { TECH_MAP } from "../assets/technology";
+import type { ProviderError, Result } from "../providers/types";
+import type { Post, Project } from "../types";
+import { cache_control } from "./http";
+import { format_date } from "./time";
 
-// The image renderer cannot read CSS tokens or `oklch()`, so the share cards carry their own hex palette.
-export const OG = {
-	bg: "#101321",
-	bgAlt: "#1c2130",
-	border: "#373f55",
-	fg: "#f1f5ff",
-	fgMuted: "#a1a4af",
-	fgSubtle: "#777a84",
-	accent: "#6ea0e8",
-	success: "#76be86",
-	info: "#6ea0e8",
-	warning: "#e29e47",
-	error: "#ed5350",
-	purple: "#ac91dc",
-	width: 1200,
-	height: 630,
+// The image renderer reads neither CSS variables nor `oklch()`: these are the library's dark tokens in sRGB.
+const COLOR = {
+	bg: "#17181f", // --bg oklch(21% 0.015 280)
+	rule: "#32313d", // --border-card oklch(32% 0.02 290)
+	fg: "#ffffff", // --fg oklch(100% 0 0)
+	muted: "#cdccda", // --fg-muted oklch(85% 0.02 290)
+	subtle: "#adacba", // --fg-subtle oklch(75% 0.02 290)
 } as const;
 
-const STATUS_COLORS: Record<string, string> = {
-	RELEASED: OG.success,
-	LIVE: OG.success,
-	FINISHED: OG.success,
-	DEVELOPMENT: OG.info,
-	PAUSED: OG.warning,
-	STOPPED: OG.error,
-	ABANDONED: OG.error,
-};
+const FONT_HOST = "https://fonts.gstatic.com/s/inter/v20/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVu";
+const FONTS = [[400, "LyfMZg"] as const, [700, "FuYMZg"] as const];
 
-export function status_color(status: string): string {
-	return STATUS_COLORS[status] ?? OG.fgSubtle;
-}
+// The header's mark: a ring with a crescent filled inside its left edge.
+const MARK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="${COLOR.fg}" fill-rule="evenodd" transform="rotate(40 12 12)" d="M12 0A12 12 0 1 1 12 24A12 12 0 1 1 12 0ZM14.76 3.43A9 9 0 0 1 14.76 20.57A9 9 0 0 1 14.76 3.43Z"/></svg>`;
 
 export type OgElement = {
 	type: string;
-	props: {
-		style?: Record<string, unknown>;
-		children?: OgElement | OgElement[] | string;
-		[key: string]: unknown;
-	};
+	props: { style?: Record<string, string | number>; children?: OgElement[] | string; [key: string]: unknown };
 };
 
-const FONT_URLS = {
-	regular: "https://fonts.gstatic.com/s/inter/v20/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfMZg.ttf",
-	bold: "https://fonts.gstatic.com/s/inter/v20/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuFuYMZg.ttf",
-} as const;
+export type Card = { title: string; kicker?: string; description?: string };
 
-type LoadedFont = { name: string; data: ArrayBuffer; weight: 400 | 700; style: "normal" };
+const box = (style: Record<string, string | number>, children: OgElement[] | string): OgElement => ({
+	type: "div",
+	props: { style: { display: "flex", ...style }, children },
+});
 
-let fonts_promise: Promise<LoadedFont[]> | null = null;
+const column = { flexDirection: "column" } as const;
+const clamp = (lines: number) => ({ display: "block", lineClamp: lines, wordBreak: "break-word" });
 
-export async function load_fonts(): Promise<LoadedFont[]> {
-	if (!fonts_promise) {
-		fonts_promise = Promise.all([
-			fetch(FONT_URLS.regular).then((r) => r.arrayBuffer()),
-			fetch(FONT_URLS.bold).then((r) => r.arrayBuffer()),
-		]).then(([regular, bold]) => [
-			{ name: "Inter", data: regular, weight: 400 as const, style: "normal" as const },
-			{ name: "Inter", data: bold, weight: 700 as const, style: "normal" as const },
-		]);
-	}
-	return fonts_promise;
+const title_size = (title: string): number => {
+	if (title.length <= 24) return 96;
+	if (title.length <= 48) return 80;
+	return title.length <= 80 ? 64 : 52;
+};
+
+function header(): OgElement {
+	const src = `data:image/svg+xml;base64,${btoa(MARK)}`;
+	const mark: OgElement = { type: "img", props: { src, width: 32, height: 32 } };
+	const name = box({ fontSize: 32, fontWeight: 700, letterSpacing: "-0.055em" }, "forbit");
+	const rule = `1px solid ${COLOR.rule}`;
+	return box({ justifyContent: "space-between", alignItems: "center", paddingBottom: 28, borderBottom: rule }, [
+		box({ alignItems: "center", gap: 16 }, [mark, name]),
+		box({ fontSize: 24, color: COLOR.subtle }, "forbit.dev"),
+	]);
 }
 
-export async function og_response(element: OgElement, max_age = 86400): Promise<Response> {
-	const fonts = await load_fonts();
-	// oxlint-disable-next-line typescript/no-explicit-any -- workers-og's ImageResponse element type doesn't line up with our OgElement, deferred (lint-adoption scope only)
-	return new ImageResponse(element as any, {
-		width: OG.width,
-		height: OG.height,
-		fonts,
-		headers: {
-			"Cache-Control": `public, max-age=${max_age.toString()}`,
+/** Text goes in as element children, never as an HTML string, so the renderer has nothing to parse or escape. */
+export function og_card({ title, kicker, description }: Card): OgElement {
+	const size = title_size(title);
+	const body = [
+		...(kicker ? [box({ fontSize: 24, color: COLOR.subtle, marginBottom: 20 }, kicker)] : []),
+		box({ ...clamp(3), fontSize: size, lineHeight: 1.08, letterSpacing: "-0.048em" }, title),
+		...(description
+			? [box({ ...clamp(2), fontSize: 30, lineHeight: 1.45, color: COLOR.muted, marginTop: 24 }, description)]
+			: []),
+	];
+	return box(
+		{
+			...column,
+			justifyContent: "space-between",
+			width: "100%",
+			height: "100%",
+			padding: "64px 80px",
+			backgroundColor: COLOR.bg,
+			color: COLOR.fg,
+			fontFamily: "Inter",
 		},
+		[header(), box(column, body)],
+	);
+}
+
+export const default_card: Card = {
+	title: "software engineer in Brisbane.",
+	description: "i build developer tools, games & websites.",
+};
+
+export const project_card = (project: Pick<Project, "name" | "description">): Card => ({
+	kicker: "project",
+	title: project.name,
+	description: project.description ?? undefined,
+});
+
+export const post_card = (post: Pick<Post, "title" | "description" | "published_at">): Card => ({
+	kicker: `writing · ${format_date(post.published_at)}`,
+	title: post.title,
+	description: post.description,
+});
+
+type Font = { name: string; data: ArrayBuffer; weight: 400 | 700; style: "normal" };
+
+const load_font = async ([weight, file]: (typeof FONTS)[number]): Promise<Font | null> => {
+	const response = await fetch(`${FONT_HOST}${file}.ttf`);
+	if (!response.ok) return null;
+	return { name: "Inter", data: await response.arrayBuffer(), weight, style: "normal" };
+};
+
+// Only a full set is kept, and as data rather than a promise: a Worker request can't await another's I/O.
+let loaded_fonts: Font[] | undefined;
+
+async function load_fonts(): Promise<Font[] | undefined> {
+	if (loaded_fonts) return loaded_fonts;
+	const results: (Font | null)[] = await Promise.all(FONTS.map(load_font)).catch(() => []);
+	const fonts = results.filter((font) => font !== null);
+	if (fonts.length !== FONTS.length) {
+		console.error("og: fonts failed to load");
+		return undefined;
+	}
+	loaded_fonts = fonts;
+	return fonts;
+}
+
+export async function og_response(card: Card, max_age = 86400): Promise<Response> {
+	const fonts = await load_fonts();
+	if (!fonts) return no_card(503);
+	// oxlint-disable-next-line typescript/no-explicit-any -- workers-og's ImageResponse element type doesn't line up with our OgElement, deferred (lint-adoption scope only)
+	return new ImageResponse(og_card(card) as any, {
+		width: 1200,
+		height: 630,
+		fonts,
+		headers: { "Cache-Control": cache_control(max_age) },
 	});
 }
 
-function truncate(text: string, max: number): string {
-	if (text.length <= max) return text;
-	return text.slice(0, max).trimEnd() + "...";
+export const no_card = (status: 404 | 503): Response =>
+	new Response(null, { status, headers: { "Cache-Control": cache_control(0, { failed: true }) } });
+
+/** The card for an item from a public list. `render` is a parameter so tests can run without the rasterizer. */
+export async function item_response<T>(
+	found: Result<T | undefined, ProviderError>,
+	to_card: (item: T) => Card,
+	render: (card: Card, max_age: number) => Promise<Response> = og_response,
+): Promise<Response> {
+	if (!found.ok) return no_card(503);
+	if (found.value === undefined) return no_card(404);
+	return await render(to_card(found.value), 3600);
 }
-
-// ---------- layouts ----------
-
-export function default_layout(): OgElement {
-	return {
-		type: "div",
-		props: {
-			style: {
-				display: "flex",
-				flexDirection: "column",
-				width: "100%",
-				height: "100%",
-				backgroundColor: OG.bg,
-			},
-			children: [
-				{
-					type: "div",
-					props: {
-						style: {
-							display: "flex",
-							width: "100%",
-							height: 4,
-							background: `linear-gradient(90deg, transparent, ${OG.accent}, transparent)`,
-						},
-					},
-				},
-				{
-					type: "div",
-					props: {
-						style: {
-							display: "flex",
-							flexDirection: "column",
-							flexGrow: 1,
-							margin: 32,
-							borderRadius: 12,
-							border: `1px solid ${OG.border}`,
-							alignItems: "center",
-							justifyContent: "center",
-						},
-						children: [
-							{
-								type: "div",
-								props: {
-									style: { display: "flex", fontSize: 64, fontWeight: 700, color: OG.fg },
-									children: "forbit",
-								},
-							},
-							{
-								type: "div",
-								props: {
-									style: { display: "flex", fontSize: 28, color: OG.fgMuted, marginTop: 12 },
-									children: "Software Developer",
-								},
-							},
-						],
-					},
-				},
-				{
-					type: "div",
-					props: {
-						style: {
-							display: "flex",
-							justifyContent: "center",
-							paddingBottom: 24,
-							fontSize: 20,
-							color: OG.fgSubtle,
-						},
-						children: "forbit.dev",
-					},
-				},
-			],
-		},
-	};
-}
-
-export function project_fallback_layout(): OgElement {
-	return {
-		type: "div",
-		props: {
-			style: {
-				display: "flex",
-				flexDirection: "column",
-				width: "100%",
-				height: "100%",
-				backgroundColor: OG.bg,
-				alignItems: "center",
-				justifyContent: "center",
-			},
-			children: {
-				type: "div",
-				props: {
-					style: { display: "flex", fontSize: 48, fontWeight: 700, color: OG.fgMuted },
-					children: "Project Not Found",
-				},
-			},
-		},
-	};
-}
-
-export function project_layout(project: Pick<Project, "name" | "description" | "status" | "project_id">): OgElement {
-	const techs = TECH_MAP[project.project_id] ?? [];
-	const description = project.description ? truncate(project.description, 120) : "";
-	const color = status_color(project.status);
-
-	const tech_pills: OgElement[] = techs.map((tech) => ({
-		type: "div",
-		props: {
-			style: {
-				display: "flex",
-				backgroundColor: OG.border,
-				color: OG.fgSubtle,
-				fontSize: 16,
-				padding: "4px 12px",
-				borderRadius: 6,
-			},
-			children: tech,
-		},
-	}));
-
-	const description_nodes: OgElement[] = description
-		? [
-				{
-					type: "div",
-					props: {
-						style: { display: "flex", fontSize: 24, color: OG.fgMuted, marginTop: 16 },
-						children: description,
-					},
-				},
-			]
-		: [];
-
-	return {
-		type: "div",
-		props: {
-			style: {
-				display: "flex",
-				flexDirection: "column",
-				width: "100%",
-				height: "100%",
-				backgroundColor: OG.bg,
-			},
-			children: [
-				{
-					type: "div",
-					props: {
-						style: {
-							display: "flex",
-							width: "100%",
-							height: 4,
-							background: `linear-gradient(90deg, transparent, ${OG.accent}, transparent)`,
-						},
-					},
-				},
-				{
-					type: "div",
-					props: {
-						style: {
-							display: "flex",
-							flexDirection: "column",
-							flexGrow: 1,
-							padding: "48px 56px",
-							justifyContent: "center",
-						},
-						children: [
-							{
-								type: "div",
-								props: {
-									style: { display: "flex", fontSize: 52, fontWeight: 700, color: OG.fg },
-									children: project.name,
-								},
-							},
-							...description_nodes,
-							{
-								type: "div",
-								props: {
-									style: { display: "flex", marginTop: 24 },
-									children: {
-										type: "div",
-										props: {
-											style: {
-												display: "flex",
-												border: `2px solid ${color}`,
-												color,
-												borderRadius: 6,
-												padding: "4px 12px",
-												fontSize: 18,
-											},
-											children: project.status,
-										},
-									},
-								},
-							},
-						],
-					},
-				},
-				{
-					type: "div",
-					props: {
-						style: {
-							display: "flex",
-							padding: "0 56px 32px",
-							alignItems: "center",
-							justifyContent: "space-between",
-						},
-						children: [
-							{
-								type: "div",
-								props: {
-									style: { display: "flex", flexWrap: "wrap", gap: 8 },
-									children: tech_pills,
-								},
-							},
-							{
-								type: "div",
-								props: {
-									style: { display: "flex", fontSize: 18, color: OG.fgSubtle },
-									children: "forbit.dev",
-								},
-							},
-						],
-					},
-				},
-			],
-		},
-	};
-}
-
-export function blog_fallback_layout(): OgElement {
-	return {
-		type: "div",
-		props: {
-			style: {
-				display: "flex",
-				width: "100%",
-				height: "100%",
-				background: OG.bg,
-				alignItems: "center",
-				justifyContent: "center",
-			},
-			children: {
-				type: "div",
-				props: {
-					style: { display: "flex", fontSize: 48, color: OG.fgMuted },
-					children: "Post not found",
-				},
-			},
-		},
-	};
-}
-
-export function blog_layout(post: Pick<Post, "title" | "description" | "tag_list">): OgElement {
-	const title = truncate(post.title, 80);
-	const description = truncate(post.description, 150);
-	const tags = post.tag_list.slice(0, 5);
-
-	const tag_pills: OgElement[] = tags.map((tag) => ({
-		type: "div",
-		props: {
-			style: {
-				display: "flex",
-				background: OG.bgAlt,
-				border: `1px solid ${OG.border}`,
-				borderRadius: 6,
-				padding: "6px 16px",
-				fontSize: 22,
-				color: OG.fgSubtle,
-			},
-			children: tag,
-		},
-	}));
-
-	const description_nodes: OgElement[] = description
-		? [
-				{
-					type: "div",
-					props: {
-						style: { display: "flex", fontSize: 36, color: OG.fgMuted, marginTop: 24, lineHeight: 1.4 },
-						children: description,
-					},
-				},
-			]
-		: [];
-
-	return {
-		type: "div",
-		props: {
-			style: {
-				display: "flex",
-				flexDirection: "column",
-				width: "100%",
-				height: "100%",
-				background: OG.bg,
-			},
-			children: [
-				{
-					type: "div",
-					props: {
-						style: {
-							display: "flex",
-							width: "100%",
-							height: 4,
-							background: OG.accent,
-						},
-						children: [],
-					},
-				},
-				{
-					type: "div",
-					props: {
-						style: {
-							display: "flex",
-							flexDirection: "column",
-							flex: 1,
-							padding: "48px 56px",
-							justifyContent: "space-between",
-						},
-						children: [
-							{
-								type: "div",
-								props: {
-									style: { display: "flex", flexDirection: "column" },
-									children: [
-										{
-											type: "div",
-											props: {
-												style: {
-													display: "flex",
-													fontSize: 72,
-													fontWeight: 700,
-													color: OG.fg,
-													lineHeight: 1.2,
-												},
-												children: title,
-											},
-										},
-										...description_nodes,
-									],
-								},
-							},
-							{
-								type: "div",
-								props: {
-									style: { display: "flex", justifyContent: "space-between", alignItems: "flex-end" },
-									children: [
-										{
-											type: "div",
-											props: {
-												style: { display: "flex", gap: 12, flexWrap: "wrap" },
-												children: tag_pills,
-											},
-										},
-										{
-											type: "div",
-											props: {
-												style: { display: "flex", fontSize: 24, color: OG.fgSubtle },
-												children: "forbit.dev",
-											},
-										},
-									],
-								},
-							},
-						],
-					},
-				},
-			],
-		},
-	};
-}
-
-// ---------- test helper ----------
-
-export function extract_text(element: OgElement | OgElement[] | string | undefined): string {
-	if (element === undefined) return "";
-	if (typeof element === "string") return element;
-	if (Array.isArray(element)) return element.map(extract_text).join(" ");
-	const children = element.props.children;
-	return extract_text(children);
-}
-
-export type { BlogGroup };
