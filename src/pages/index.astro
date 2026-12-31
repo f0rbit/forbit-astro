@@ -1,35 +1,46 @@
 ---
 import Page from "../layouts/Page.astro";
 import Entry from "../components/Entry.astro";
-import Events from "../components/Events.astro";
 import Notice from "../components/Notice.astro";
+import { now } from "../assets/now";
+import { latest_by_repo, repo_name, utc_day } from "../lib/activity";
 import { cache_control } from "../lib/http";
 import { website_json_ld } from "../lib/json-ld";
 import { read_minutes } from "../lib/markdown";
 import { NOTICES } from "../lib/notices";
+import { visible_now } from "../lib/now";
+import { format_date, plural } from "../lib/time";
 import { load_activity, load_posts, load_projects, type AppLocals } from "../utils";
 
 const locals = Astro.locals as AppLocals;
+const now_ms = Date.now();
 const [loaded_posts, loaded_projects, loaded_activity] = await Promise.all([
 	load_posts(locals),
 	load_projects(locals),
-	load_activity(locals, Date.now()),
+	load_activity(locals, now_ms),
 ]);
 
 const posts = loaded_posts.ok ? loaded_posts.value.value : [];
+const projects = loaded_projects.ok ? loaded_projects.value.value : [];
 const activity = loaded_activity.ok ? loaded_activity.value.value : [];
 const posts_failed = !loaded_posts.ok || (!loaded_posts.value.complete && posts.length === 0);
-const activity_failed = !loaded_activity.ok || (!loaded_activity.value.complete && activity.length === 0);
+const [lead, ...older] = posts;
+const lead_href = lead ? `/blog/${lead.group}/${lead.slug}` : "";
 
 const partial = [loaded_posts, loaded_projects, loaded_activity].some(
 	(loaded) => !loaded.ok || !loaded.value.complete,
 );
 Astro.response.headers.set("Cache-Control", cache_control(300, { partial }));
 
-const FEATURED = ["devpad", "gm-server", "runbook", "dungeon-generator"];
-const featured = loaded_projects.ok
-	? loaded_projects.value.value.filter((project) => FEATURED.includes(project.project_id))
-	: [];
+const building = latest_by_repo(activity, utc_day(now_ms))
+	.flatMap(({ repo, date, week }) => {
+		const project = projects.find((found) => found.repo_url && repo_name(found.repo_url) === repo);
+		if (!project) return [];
+		const count = plural(week.commits, "commit");
+		return [{ project, repo, date, summary: week.headline?.text ?? count }];
+	})
+	.slice(0, 3);
+const line = visible_now(now, utc_day(now_ms));
 ---
 
 <Page
@@ -39,21 +50,33 @@ const featured = loaded_projects.ok
 	ogImage="https://forbit.dev/og/default.png"
 	jsonLd={website_json_ld()}
 >
-	<header class="page-top">
-		<h1 class="display">forbit</h1>
-		<p class="opening">
-			<a href="/about">software engineer</a> in Brisbane. i build developer tools, games &amp; websites.
-		</p>
-	</header>
-	{posts_failed && <Notice {...NOTICES.posts} />}
 	{
-		posts.length > 0 && (
+		lead ? (
+			<article class="lead">
+				<p class="meta">
+					<time datetime={lead.published_at}>{format_date(lead.published_at)}</time> &nbsp; / &nbsp;{" "}
+					{read_minutes(lead.content)} min
+				</p>
+				<h1>
+					<a href={lead_href}>{lead.title}</a>
+				</h1>
+				{lead.description && <p class="opening">{lead.description}</p>}
+				<a class="read" href={lead_href}>
+					read the post <span>→</span>
+				</a>
+			</article>
+		) : (
+			<h1 class="sr-only">forbit</h1>
+		)
+	}
+	{
+		older.length > 0 && (
 			<section>
 				<header class="chapter">
-					<h2>writing</h2>
+					<h2>more writing</h2>
 					<a href="/blog">all {posts.length} posts →</a>
 				</header>
-				{posts.slice(0, 5).map((post) => (
+				{older.slice(0, 4).map((post) => (
 					<Entry
 						href={`/blog/${post.group}/${post.slug}`}
 						date={post.published_at}
@@ -66,46 +89,102 @@ const featured = loaded_projects.ok
 	}
 	{!loaded_projects.ok && <Notice {...NOTICES.projects} />}
 	{
-		featured.length > 0 && (
+		building.length > 0 && (
 			<section class="block work">
 				<header class="chapter">
 					<h2>what i’m building</h2>
 					<a href="/projects">all projects →</a>
 				</header>
-				{featured.map((project) => (
-					<Entry
-						href={`/projects/${project.project_id}`}
-						name={project.name}
-						subject={project.description ?? ""}
-					/>
+				{building.map(({ project, repo, date, summary }) => (
+					<a class="entry" href={`/projects/${project.project_id}`} data-testid="activity-event" data-repo={repo}>
+						<b>{project.name}</b>
+						<span class="subject">{summary}</span>
+						<span class="meta">{format_date(date).slice(0, 6)}</span>
+					</a>
 				))}
 			</section>
 		)
 	}
-	{activity_failed && <Notice {...NOTICES.activity} />}
-	{
-		activity.length > 0 && (
-			<section class="block">
-				<header class="chapter">
-					<h2>recent commits</h2>
-					<a href="/timeline">timeline →</a>
-				</header>
-				<Events commits={activity.slice(0, 10)} />
-			</section>
-		)
-	}
+	{posts_failed && <Notice {...NOTICES.posts} />}
+	{!posts_failed && !lead && <Notice {...NOTICES.posts_empty} />}
+	<section>
+		<p class="profile">
+			<a href="/about">forbit</a>, software engineer in Brisbane. i build developer tools, games &amp; websites.
+		</p>
+		{
+			line && (
+				<p class="now">
+					<span class="meta">
+						now &nbsp; / &nbsp; <time datetime={line.date}>{format_date(line.date)}</time>
+					</span>
+					<span>{line.text}</span>
+				</p>
+			)
+		}
+	</section>
 </Page>
 
 <style>
-	/* The newest post's headline. */
+	/* The newest post leads the page. */
 	.lead {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-lg);
+		padding-block: var(--air);
+	}
+	.lead h1 {
 		font: 500 clamp(var(--text-3xl), 5.4vw, calc(2 * var(--text-3xl))) / 1.04 var(--font);
 		letter-spacing: -0.048em;
 		text-wrap: balance;
 	}
+	.lead h1 a:hover {
+		color: var(--fg-muted);
+		text-decoration: none;
+	}
+	.lead .opening {
+		max-width: 46ch;
+		font-size: var(--text-lg);
+		text-wrap: balance;
+	}
+	.lead .read {
+		justify-self: start;
+	}
+	.profile {
+		margin-top: var(--air);
+		max-width: 43ch;
+		font-size: var(--text-xl);
+		line-height: 1.45;
+		letter-spacing: -0.02em;
+	}
+	.profile a {
+		text-decoration: underline;
+	}
+	.now {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-md);
+		align-items: baseline;
+		margin-top: var(--space-ml);
+		color: var(--fg-muted);
+	}
+	.now .meta {
+		color: var(--accent);
+	}
 	@media (max-width: 768px) {
 		.lead {
+			gap: var(--space-ml);
+		}
+		.lead h1 {
+			max-width: 13ch;
 			font-size: clamp(var(--text-3xl), 9vw, calc(1.25 * var(--text-4xl)));
+		}
+		.lead .opening {
+			font-size: var(--text-xl);
+		}
+	}
+	@media (max-width: 359px) {
+		.lead h1 {
+			letter-spacing: -0.046em;
 		}
 	}
 </style>

@@ -14,15 +14,13 @@ type Check = {
 // Each rendered activity row carries this attribute (src/components/Events.astro).
 const ACTIVITY_EVENT = 'data-testid="activity-event"';
 
-// A row that names no commit sha is a bare title with no repo: the merged-PR regression that
-// rendered "<title>" alone. Every row must carry this.
-const ROW_MARKERS = ["activity-hash"];
-
-function rows_without_commit(body: string): string | undefined {
+// A row without its marker is a bare title: the merged-PR regression that rendered "<title>" alone.
+// Home rows link to projects, so they name a repo; timeline rows name a commit sha.
+const rows_without = (marker: string, what: string) => (body: string) => {
 	const rows = body.split(ACTIVITY_EVENT).slice(1);
-	const bare = rows.filter((row) => !ROW_MARKERS.some((marker) => row.includes(marker)));
-	return bare.length ? `${bare.length.toString()}/${rows.length.toString()} activity rows lack a sha` : undefined;
-}
+	const bare = rows.filter((row) => !row.includes(marker));
+	return bare.length ? `${bare.length.toString()}/${rows.length.toString()} activity rows lack a ${what}` : undefined;
+};
 
 export async function main() {
 	const BASE_URL = process.env.BASE_URL ?? process.argv[2];
@@ -39,7 +37,7 @@ export async function main() {
 			expectStatus: 200,
 			expectContentType: "text/html",
 			expectBody: ACTIVITY_EVENT,
-			inspectBody: rows_without_commit,
+			inspectBody: rows_without('data-repo="', "repo"),
 		},
 		{ path: "/projects", expectStatus: 200, expectContentType: "text/html" },
 		{ path: "/blog", expectStatus: 200, expectContentType: "text/html" },
@@ -48,7 +46,7 @@ export async function main() {
 			expectStatus: 200,
 			expectContentType: "text/html",
 			expectBody: ACTIVITY_EVENT,
-			inspectBody: rows_without_commit,
+			inspectBody: rows_without("activity-hash", "sha"),
 		},
 		{ path: "/og/default.png", expectStatus: 200, expectContentType: "image/png" },
 		{ path: "/sitemap-index.xml", expectStatus: 200, expectContentType: "application/xml", skipLocal: true },
