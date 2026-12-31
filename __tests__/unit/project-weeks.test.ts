@@ -5,12 +5,12 @@ import {
 	activity_note,
 	index_rows,
 	interleave,
-	series_subject,
 	trace_path,
 	week_label,
 	week_rows,
 	year_range,
 } from "../../src/lib/project-weeks";
+import { series_title } from "../../src/utils";
 
 const TODAY = "2026-12-30";
 
@@ -41,18 +41,20 @@ describe("index_rows", () => {
 		project("devpad", "https://github.com/f0rbit/devpad"),
 	];
 	const items = [commit("2026-12-29", "feat: canvas"), commit("2026-11-01", "chore: bump", "f0rbit/older")];
-	const rows = index_rows(projects, items, TODAY);
+	const { recent, rest } = index_rows(projects, items, TODAY);
 
-	test("puts active projects first by latest commit, then the rest by name", () => {
-		expect(rows.map((row) => row.project.name)).toEqual(["devpad", "older", "Alpha", "zeta"]);
+	test("orders recent work by latest commit and the rest by name", () => {
+		expect(recent.map((row) => row.project.name)).toEqual(["devpad", "older"]);
+		expect(rest.map((found) => found.name)).toEqual(["Alpha", "zeta"]);
 	});
 
-	test("makes no activity claim without observed activity", () => {
-		expect(rows.slice(2).map((row) => row.recent)).toEqual([undefined, undefined]);
+	test("drops a project from recent work after 90 days", () => {
+		const at = (date: string) => index_rows(projects, [commit(date, "feat: a")], TODAY).recent.length;
+		expect([at("2026-10-01"), at("2026-09-30")]).toEqual([1, 0]);
 	});
 
-	test("summarises the latest week, falling back to a count for maintenance", () => {
-		expect(rows.slice(0, 2).map((row) => row.recent?.summary)).toEqual(["canvas", "1 commit"]);
+	test("headlines the latest week, and says nothing for maintenance", () => {
+		expect(recent.map((row) => row.recent.headline)).toEqual(["canvas", undefined]);
 	});
 });
 
@@ -92,9 +94,9 @@ describe("weeks", () => {
 	});
 });
 
-test("series_subject shortens a numbered title and leaves the wording alone", () => {
-	expect(series_subject("devpad #7 - Decoupling API", 7)).toBe("#7 · Decoupling API");
-	expect(series_subject("Convergence", 8)).toBe("#8 · Convergence");
+test("series_title drops the series prefix and leaves the wording alone", () => {
+	expect(series_title("devpad #7 - Decoupling API")).toBe("Decoupling API");
+	expect(series_title("Convergence")).toBe("Convergence");
 });
 
 test("year_range", () => {

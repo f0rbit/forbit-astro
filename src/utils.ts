@@ -141,33 +141,20 @@ export function series_for_post(posts: Post[], post: Post): PostSeries | undefin
 	return { name: series.name, project: series.project, number: series.slugs.indexOf(post.slug) + 1, parts };
 }
 
-async function cached_html(
+/** Rendered markdown, cached as a string. */
+export async function cached_html(
 	locals: AppLocals,
-	name: string,
-	ttl_seconds: number,
+	kind: "blog-html" | "project-html",
+	id: string,
 	render: () => Promise<string>,
 ): Promise<string> {
 	const result = await get_cached<string>(locals, {
-		name,
-		ttlSeconds: ttl_seconds,
+		name: `${kind}:${id}`,
+		ttlSeconds: TTL_SECONDS[kind],
 		fetcher: async () => ok(await render()),
 	});
 	return result.ok ? result.value.value : await render();
 }
 
-export async function get_blog_post_html(
-	locals: AppLocals,
-	group: BlogGroup,
-	slug: string,
-	render: () => Promise<string>,
-): Promise<string> {
-	return await cached_html(locals, `blog-html:${group}:${slug}`, TTL_SECONDS["blog-html"], render);
-}
-
-export async function get_project_html(
-	locals: AppLocals,
-	project_id: string,
-	render: () => Promise<string>,
-): Promise<string> {
-	return await cached_html(locals, `project-html:${project_id}`, TTL_SECONDS["project-html"], render);
-}
+/** "devpad #7 - Title" is "Title" wherever the series is already named. */
+export const series_title = (title: string): string => title.replace(/^.*?#\d+\s*[-–—:·]\s*/, "");

@@ -1,5 +1,6 @@
 ---
 import Page from "../layouts/Page.astro";
+import Entry from "../components/Entry.astro";
 import Notice from "../components/Notice.astro";
 import ProjectRow from "../components/ProjectRow.astro";
 import { utc_day } from "../lib/activity";
@@ -13,9 +14,8 @@ const now = Date.now();
 const [loaded, activity] = await Promise.all([load_projects(locals), load_activity(locals, now)]);
 
 const items = activity.ok ? activity.value.value : [];
-const rows = loaded.ok ? index_rows(loaded.value.value, items, utc_day(now)) : [];
-const recent = rows.filter((row) => row.recent);
-const rest = rows.filter((row) => !row.recent);
+const projects = loaded.ok ? loaded.value.value : [];
+const { recent, rest } = index_rows(projects, items, utc_day(now));
 const failed = !loaded.ok;
 const activity_failed = !activity.ok || (!activity.value.complete && items.length === 0);
 const note = activity.ok && !activity_failed ? activity_note(activity.value, now) : "";
@@ -34,12 +34,12 @@ Astro.response.headers.set("Cache-Control", cache_control(300, { failed, partial
 >
 	<header class="page-top spread">
 		<h1 class="display">projects</h1>
-		{rows.length > 0 && <a class="small by-day" href="/timeline">all repositories by day →</a>}
+		{projects.length > 0 && <a class="small underline" href="/timeline">all repositories by day →</a>}
 	</header>
 	{failed && <Notice {...NOTICES.projects} />}
-	{!failed && rows.length === 0 && <Notice {...NOTICES.projects_empty} />}
-	{rows.length > 0 && activity_failed && <Notice {...NOTICES.activity} />}
-	{rows.length > 0 && note && <p class="small note">{note}</p>}
+	{!failed && projects.length === 0 && <Notice {...NOTICES.projects_empty} />}
+	{projects.length > 0 && activity_failed && <Notice {...NOTICES.activity} />}
+	{projects.length > 0 && note && <p class="small note">{note}</p>}
 	{
 		recent.length > 0 && (
 			<section>
@@ -55,12 +55,16 @@ Astro.response.headers.set("Cache-Control", cache_control(300, { failed, partial
 	}
 	{
 		rest.length > 0 && (
-			<section class:list={{ block: recent.length > 0 }}>
+			<section class:list={["more", { block: recent.length > 0 }]}>
 				<header class="chapter">
 					<h2>{recent.length > 0 ? "more projects" : "all projects"}</h2>
 				</header>
-				{rest.map((row) => (
-					<ProjectRow {...row} />
+				{rest.map((project) => (
+					<Entry
+						href={`/projects/${project.project_id}`}
+						name={project.name}
+						subject={project.description ?? ""}
+					/>
 				))}
 			</section>
 		)
@@ -71,7 +75,21 @@ Astro.response.headers.set("Cache-Control", cache_control(300, { failed, partial
 	.note {
 		margin-bottom: var(--space-md);
 	}
-	.by-day {
-		text-decoration: underline;
+	.more :global(.entry) {
+		grid-template-columns: 11rem minmax(0, 1fr);
+	}
+	.more :global(b) {
+		font-size: var(--text-base);
+		font-weight: 500;
+	}
+	.more :global(.subject) {
+		font-size: var(--text-sm);
+		color: var(--fg-muted);
+	}
+	@media (max-width: 768px) {
+		.more :global(.entry) {
+			grid-template-columns: minmax(0, 1fr);
+			gap: var(--space-2xs);
+		}
 	}
 </style>

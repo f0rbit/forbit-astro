@@ -1,6 +1,7 @@
 ---
 import "../../../styles/reading.css";
 import Page from "../../../layouts/Page.astro";
+import Breadcrumb from "../../../components/Breadcrumb.astro";
 import Notice from "../../../components/Notice.astro";
 import SeriesAside from "../../../components/SeriesAside.astro";
 import { cache_control } from "../../../lib/http";
@@ -10,13 +11,14 @@ import { NOTICES } from "../../../lib/notices";
 import { format_date } from "../../../lib/time";
 import type { BlogGroup, Post } from "../../../types";
 import {
+	cached_html,
 	find_public,
-	get_blog_post_html,
 	load_post_group,
 	load_posts,
 	load_projects,
 	project_for_post,
 	series_for_post,
+	series_title,
 	type AppLocals,
 } from "../../../utils";
 
@@ -29,7 +31,9 @@ const posts = all.ok ? all.value.value : [];
 // Only the post's own source can say it does not exist.
 const found = find_public(await load_post_group(locals, group), (p) => p.slug === slug);
 const post = found.ok ? found.value : undefined;
-const html = post ? await get_blog_post_html(locals, group, slug, () => render_markdown(post.content)) : "";
+const html = post
+	? await cached_html(locals, "blog-html", `${group}:${slug}`, () => render_markdown(post.content))
+	: "";
 
 const href_of = (p: Post) => `/blog/${p.group}/${p.slug}`;
 const index = posts.findIndex((p) => p.group === group && p.slug === slug);
@@ -39,8 +43,7 @@ const newer = index > 0 ? posts[index - 1] : undefined;
 const series = post ? series_for_post(posts, post) : undefined;
 const parts = (series?.parts ?? []).map((part) => ({
 	number: part.number,
-	// "devpad #7 - Title" lists as "Title": the series is already named.
-	title: part.post.title.replace(/^.*?#\d+\s*[-–—:·]\s*/, ""),
+	title: series_title(part.post.title),
 	href: href_of(part.post),
 }));
 const at = parts.findIndex((part) => part.number === series?.number);
@@ -77,31 +80,13 @@ const og_image = post ? `https://forbit.dev/og/blog/${group}/${slug}.png` : unde
 		post ? (
 			<div class:list={[{ centered: !series }]}>
 				{series ? (
-					<nav aria-label="Breadcrumb">
-						<ol class="breadcrumb-list">
-							<li class="breadcrumb-item">
-								<a class="breadcrumb-link" href="/blog">
-									writing
-								</a>
-							</li>
-							<li class="breadcrumb-item">
-								<span class="breadcrumb-separator">/</span>
-								{project ? (
-									<a class="breadcrumb-link" href={`/projects/${project.project_id}#series`}>
-										{series.name}
-									</a>
-								) : (
-									<span>{series.name}</span>
-								)}
-							</li>
-							<li class="breadcrumb-item">
-								<span class="breadcrumb-separator">/</span>
-								<span aria-current="page">
-									{series.number} of {parts.at(-1)?.number}
-								</span>
-							</li>
-						</ol>
-					</nav>
+					<Breadcrumb
+						trail={[
+							{ label: "writing", href: "/blog" },
+							{ label: series.name, href: project && `/projects/${project.project_id}#series` },
+							{ label: `${series.number.toString()} of ${String(parts.at(-1)?.number)}` },
+						]}
+					/>
 				) : (
 					<a class="back small" href="/blog">
 						← writing

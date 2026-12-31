@@ -7,24 +7,19 @@ import Notice from "../../components/Notice.astro";
 import ProjectWeeks from "../../components/ProjectWeeks.astro";
 import { events_for_repo, repo_name, repo_weeks, utc_day } from "../../lib/activity";
 import { cache_control } from "../../lib/http";
-import { read_minutes, render_markdown } from "../../lib/markdown";
+import { demote_headings, read_minutes, render_markdown } from "../../lib/markdown";
 import { NOTICES } from "../../lib/notices";
-import {
-	activity_note,
-	interleave,
-	PROJECT_WEEKS,
-	series_subject,
-	year_range,
-} from "../../lib/project-weeks";
+import { activity_note, interleave, post_chapter, PROJECT_WEEKS, year_range } from "../../lib/project-weeks";
 import { format_date, plural } from "../../lib/time";
 import {
+	cached_html,
 	find_public,
-	get_project_html,
 	load_activity,
 	load_posts,
 	load_projects,
 	posts_for_project,
 	series_for_post,
+	series_title,
 	type AppLocals,
 } from "../../utils";
 
@@ -44,7 +39,9 @@ const repo_url = project?.repo_url;
 const repo = repo_url ? repo_name(repo_url) : null;
 const [html, activity, loaded_posts] = await Promise.all([
 	project && specification
-		? get_project_html(locals, project.project_id, () => render_markdown(specification))
+		? cached_html(locals, "project-html", project.project_id, () =>
+				render_markdown(specification).then(demote_headings),
+			)
 		: "",
 	repo ? load_activity(locals, now) : undefined,
 	project ? load_posts(locals) : undefined,
@@ -61,8 +58,9 @@ const latest = weeks.at(0)?.rows[0].date;
 const all_posts = loaded_posts?.ok ? loaded_posts.value.value : [];
 const posts = project ? posts_for_project(all_posts, project) : [];
 const { chapters, older } = interleave(weeks, posts);
-const featured = older.slice(0, 1).map((post) => ({ at: Date.parse(post.published_at), post }));
-const subject = (title: string, part: number | undefined) => (part ? series_subject(title, part) : title);
+const featured = older.slice(0, 1).map(post_chapter);
+const subject = (title: string, part: number | undefined) =>
+	part ? `#${part.toString()} · ${series_title(title)}` : title;
 
 const partial = [activity, loaded_posts].some((loaded) => loaded && (!loaded.ok || !loaded.value.complete));
 Astro.response.headers.set("Cache-Control", cache_control(3600, { failed: !project, partial }));
@@ -82,7 +80,7 @@ const description = project ? (project.description ?? `Project page for ${projec
 	{
 		project ? (
 			<>
-				<Breadcrumb parent={{ label: "projects", href: "/projects" }} current={project.name} />
+				<Breadcrumb trail={[{ label: "projects", href: "/projects" }, { label: project.name }]} />
 				<header class="intro">
 					<h1 class="display">{project.name}</h1>
 					{project.description && <p class="opening">{project.description}</p>}
@@ -123,7 +121,9 @@ const description = project ? (project.description ?? `Project page for ${projec
 						<ProjectWeeks chapters={chapters} posts={all_posts} />
 						<p class="spread history">
 							<small>{plural(commits, "latest commit")} · grouped by week</small>
-							<a href={`https://github.com/${repo}/commits`}>full history ↗</a>
+							<a class="underline" href={`https://github.com/${repo}/commits`}>
+								full history ↗
+							</a>
 						</p>
 					</section>
 				)}
@@ -179,9 +179,6 @@ const description = project ? (project.description ?? `Project page for ${projec
 	}
 	.history {
 		padding-top: var(--space-ml);
-	}
-	.history a {
-		text-decoration: underline;
 	}
 	.original {
 		margin-top: var(--space-xl);

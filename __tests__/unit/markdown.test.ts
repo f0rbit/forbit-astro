@@ -1,5 +1,18 @@
 import { describe, it, expect } from "bun:test";
-import { focusable, render_markdown } from "../../src/lib/markdown";
+import { demote_headings, focusable, render_markdown } from "../../src/lib/markdown";
+
+describe("demote_headings", () => {
+	it("moves every heading down a level, stopping at h6, and leaves quoted markup alone", async () => {
+		const html = await render_markdown("# one\n\n> ## two\n\n###### six\n\n![a <h1>](x.png) `<h1>`");
+		const demoted = demote_headings(html);
+
+		expect(demoted).toContain("<h2>one</h2>");
+		expect(demoted).toContain("<h3>two</h3>");
+		expect(demoted).toContain("<h6>six</h6>");
+		expect(demoted).toContain('alt="a <h1>"');
+		expect(demoted).not.toContain("<h1>one");
+	});
+});
 
 describe("render_markdown", () => {
 	it("makes each code block a named, focusable region and keeps its alignment", async () => {

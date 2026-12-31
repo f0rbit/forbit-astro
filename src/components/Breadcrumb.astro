@@ -1,20 +1,27 @@
 ---
 interface Props {
-	parent: { label: string; href: string };
-	current: string;
+	/** Ancestors first; the last one is the current page. An ancestor without `href` has no page. */
+	trail: { label: string; href?: string }[];
 }
 
-const { parent, current } = Astro.props;
+const { trail } = Astro.props;
 ---
 
 <nav aria-label="Breadcrumb">
 	<ol class="breadcrumb-list">
-		<li class="breadcrumb-item">
-			<a class="breadcrumb-link" href={parent.href}>{parent.label}</a>
-		</li>
-		<li class="breadcrumb-item">
-			<span class="breadcrumb-separator">/</span>
-			<span aria-current="page">{current}</span>
-		</li>
+		{
+			trail.map(({ label, href }, index) => (
+				<li class="breadcrumb-item">
+					{index > 0 && <span class="breadcrumb-separator">/</span>}
+					{href ? (
+						<a class="breadcrumb-link" href={href}>
+							{label}
+						</a>
+					) : (
+						<span aria-current={index === trail.length - 1 ? "page" : undefined}>{label}</span>
+					)}
+				</li>
+			))
+		}
 	</ol>
 </nav>

@@ -11,28 +11,30 @@ import {
 import { format_date, plural } from "./time";
 
 export const PROJECT_WEEKS = 6;
-export const WEEK_ROWS = 20;
+const WEEK_ROWS = 20;
+const RECENT_DAYS = 90;
 const HOUR_MS = 60 * 60 * 1000;
 
-export type ProjectRecent = { date: number; summary: string; trace: number[] };
-export type IndexRow = { project: Project; recent?: ProjectRecent };
+export type ProjectRecent = { date: number; headline?: string; trace: number[] };
 
 function recent_for(project: Project, items: FeedItem[], today: string): ProjectRecent | undefined {
 	const events = project.repo_url ? events_for_repo(items, project.repo_url) : [];
 	const week = repo_weeks(events, today).at(0);
-	if (!week) return undefined;
-	return {
-		date: week.rows[0].date,
-		summary: week.headline?.text ?? plural(week.commits, "commit"),
-		trace: weekly_trace(events, today),
-	};
+	const since = Date.parse(today) - RECENT_DAYS * 24 * HOUR_MS;
+	if (!week || week.rows[0].date < since) return undefined;
+	return { date: week.rows[0].date, headline: week.headline?.text, trace: weekly_trace(events, today) };
 }
 
-/** Projects with observed activity first, latest first; the rest by name. */
-export function index_rows(projects: Project[], items: FeedItem[], today: string): IndexRow[] {
-	return projects
-		.map((project) => ({ project, recent: recent_for(project, items, today) }))
-		.toSorted((a, b) => (b.recent?.date ?? 0) - (a.recent?.date ?? 0) || a.project.name.localeCompare(b.project.name));
+/** `recent`: active in the last 90 days, latest first. `rest`: every other project, by name. */
+export function index_rows(projects: Project[], items: FeedItem[], today: string) {
+	const by_name = projects.toSorted((a, b) => a.name.localeCompare(b.name));
+	const rows = by_name.map((project) => ({ project, recent: recent_for(project, items, today) }));
+	return {
+		recent: rows
+			.flatMap(({ project, recent }) => (recent ? [{ project, recent }] : []))
+			.toSorted((a, b) => b.recent.date - a.recent.date),
+		rest: rows.filter((row) => !row.recent).map((row) => row.project),
+	};
 }
 
 /** Bars for a 156x32 viewBox with its baseline at y=31. Empty weeks draw nothing. */
@@ -69,7 +71,7 @@ export function week_rows(week: RepoWeek): { rows: FeedItem[]; summary: string }
 
 export type Chapter = { at: number; week: RepoWeek } | { at: number; post: Post };
 
-const post_chapter = (post: Post) => ({ at: Date.parse(post.published_at), post });
+export const post_chapter = (post: Post) => ({ at: Date.parse(post.published_at), post });
 
 /** Posts from within the shown weeks sit among them by date; `older` ones are left for the writing section. */
 export function interleave(weeks: RepoWeek[], posts: Post[]): { chapters: Chapter[]; older: Post[] } {
@@ -81,11 +83,6 @@ export function interleave(weeks: RepoWeek[], posts: Post[]): { chapters: Chapte
 		...posts.filter(is_recent).map(post_chapter),
 	];
 	return { chapters: chapters.toSorted((a, b) => b.at - a.at), older: posts.filter((post) => !is_recent(post)) };
-}
-
-/** "devpad #7 - Title" becomes "#7 · Title" inside its own series list. */
-export function series_subject(title: string, number: number): string {
-	return `#${number.toString()} · ${title.replace(/^.*?#\d+\s*[-–:]\s*/, "")}`;
 }
 
 /** "2024–25", or one year. */

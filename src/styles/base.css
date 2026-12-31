@@ -153,6 +153,8 @@
 	}
 	.foot nav {
 		display: flex;
+		/* The 44px targets would hold the last icon inside the content edge. */
+		margin-inline-end: calc((var(--text-lg) - var(--tap-target)) / 2);
 	}
 	.foot a {
 		display: grid;
@@ -233,7 +235,8 @@
 	}
 	.jump a,
 	.notice a,
-	.page-top .cluster a {
+	.page-top .cluster a,
+	.underline {
 		text-decoration: underline;
 	}
 	/* lists */

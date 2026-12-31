@@ -1,29 +1,35 @@
 ---
-import { trace_path, type IndexRow } from "../lib/project-weeks";
+import { trace_path, type ProjectRecent } from "../lib/project-weeks";
 import { format_date, plural } from "../lib/time";
+import type { Project } from "../types";
 
-type Props = IndexRow;
+interface Props {
+	project: Project;
+	recent: ProjectRecent;
+}
 
 const { project, recent } = Astro.props;
-const commits = recent?.trace.reduce((sum, count) => sum + count, 0) ?? 0;
+const commits = recent.trace.reduce((sum, count) => sum + count, 0);
 ---
 
 <a class="repo" href={`/projects/${project.project_id}`}>
 	<div>
 		<b>{project.name}</b>
-		<p>{recent?.summary ?? project.description}</p>
+		<p>{project.description}</p>
+		{recent.headline && <p class="latest">{recent.headline}</p>}
 	</div>
-	{
-		recent && (
-			<div class="trace">
-				<time datetime={new Date(recent.date).toISOString()}>{format_date(recent.date)}</time>
-				<svg viewBox="0 0 156 32" role="img" aria-label={`${plural(commits, "commit")} in the last 52 weeks`}>
-					<path stroke="var(--border)" d="M0 31H156" />
-					<path stroke="currentColor" stroke-width="2" d={trace_path(recent.trace)} />
-				</svg>
-			</div>
-		)
-	}
+	<div class="trace">
+		<time datetime={new Date(recent.date).toISOString()}>{format_date(recent.date)}</time>
+		<svg
+			viewBox="0 0 156 32"
+			preserveAspectRatio="xMaxYMid meet"
+			role="img"
+			aria-label={`${plural(commits, "commit")} in the last 52 weeks`}
+		>
+			<path stroke="var(--border)" d="M0 31H156"></path>
+			<path stroke="currentColor" stroke-width="2" d={trace_path(recent.trace)}></path>
+		</svg>
+	</div>
 </a>
 
 <style>
@@ -52,12 +58,9 @@ const commits = recent?.trace.reduce((sum, count) => sum + count, 0) ?? 0;
 		font-size: var(--text-sm);
 		color: var(--fg-muted);
 	}
-	.repo:has(.trace) :is(b, p) {
+	.latest {
 		font: var(--log);
-		letter-spacing: normal;
-	}
-	.repo:has(.trace) b {
-		font-weight: var(--font-semibold);
+		color: var(--fg-subtle);
 	}
 	.trace {
 		display: grid;
