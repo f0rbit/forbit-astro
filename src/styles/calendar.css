@@ -76,22 +76,12 @@
 	.day-anchor {
 		scroll-margin-top: var(--section);
 	}
-	/* Off-screen rows aren't laid out until scrolled to. */
-	.timeline .rows {
-		--row: calc(var(--text-xs-lh) + 2 * var(--space-sm));
-		content-visibility: auto;
-		contain-intrinsic-block-size: auto calc(var(--rows) * var(--row));
-	}
 	.timeline .event {
 		grid-template-columns: 7ch minmax(0, 1fr);
 	}
 	/* A row with no hash, and every message, sits in the message column. */
 	.timeline .event span:last-child {
 		grid-column: 2;
-	}
-	/* Containment clips anything drawn outside the rows, so the focus ring goes inside. */
-	.timeline .event:focus-visible {
-		outline-offset: calc(-1 * var(--space-2xs));
 	}
 	.carried {
 		padding-inline-start: var(--space-md);
@@ -100,10 +90,6 @@
 	@media (max-width: 768px) {
 		.calendar-heatmap-legend {
 			margin-left: 0;
-		}
-		/* Messages mostly wrap to a second line. */
-		.timeline .rows {
-			--row: calc(2 * var(--text-xs-lh) + 2 * var(--space-sm));
 		}
 	}
 }

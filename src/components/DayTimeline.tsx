@@ -17,12 +17,7 @@ const entry = (row: LogRow) => (
 	</>
 );
 
-// `--rows` sizes a group the browser hasn't drawn yet, so jumps to a date land close.
-const rows = (group: DayGroup) => (
-	<div class="rows" style={{ "--rows": String(group.rows.reduce((sum, row) => sum + 1 + row.carried.length, 0)) }}>
-		{group.rows.map(entry)}
-	</div>
-);
+const rows = (group: DayGroup) => <div class="rows">{group.rows.map(entry)}</div>;
 
 export default function DayTimeline(props: { groups: DayGroup[] }) {
 	return (
