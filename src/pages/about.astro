@@ -4,12 +4,6 @@ import { experience } from "../assets/experience";
 import { cache_control } from "../lib/http";
 import { person_json_ld } from "../lib/json-ld";
 
-const HOBBIES = [
-	{ label: "photography · Flickr ↗", url: "https://www.flickr.com/tmaterne/" },
-	{ label: "painting · Pinterest ↗", url: "https://pin.it/6j3Ka81sa" },
-	{ label: "music · blends.blog ↗", url: "https://blends.blog/music" },
-];
-
 const entries = Object.values(experience).toSorted((a, b) => a.start.localeCompare(b.start));
 const years = (start: string, end?: string) => `${start.slice(0, 4)}–${end ? end.slice(2, 4) : "present"}`;
 
@@ -19,7 +13,7 @@ Astro.response.headers.set("Cache-Control", cache_control(3600));
 <Page
 	title="About Me"
 	description="Read to find out about what I'm currently working on, my professional experience and personal projects, and what my aspirations are for the future"
-	keywords={["about", "resume", "hobbies", "tech journey", "minecraft plugins advanced", "becoming software engineer"]}
+	keywords={["about", "resume", "tech journey", "minecraft plugins advanced", "becoming software engineer"]}
 	canonical="https://forbit.dev/about"
 	ogImage="https://forbit.dev/og/default.png"
 	jsonLd={person_json_ld()}
@@ -37,7 +31,6 @@ Astro.response.headers.set("Cache-Control", cache_control(3600));
 	</p>
 	<nav class="cluster jump" aria-label="Skip ahead">
 		<a href="#current-work">current work ↓</a>
-		<a href="#hobbies">hobbies ↓</a>
 		<a href="https://thomas-materne.com">gallery ↗</a>
 		<a href="https://github.com/f0rbit">GitHub ↗</a>
 	</nav>
@@ -58,17 +51,6 @@ Astro.response.headers.set("Cache-Control", cache_control(3600));
 				</article>
 			))
 		}
-	</section>
-	<section class="block" id="hobbies">
-		<header class="chapter">
-			<h2>hobbies</h2>
-			<a href="#top">back to top ↑</a>
-		</header>
-		<nav class="cluster jump" aria-label="Hobbies">
-			{HOBBIES.map(({ label, url }) => <a href={url}>{label}</a>)}
-			<span>snorkelling</span>
-			<span>badminton</span>
-		</nav>
 	</section>
 </Page>
 
