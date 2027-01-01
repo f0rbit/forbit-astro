@@ -21,6 +21,7 @@ Project-specific conventions and gotchas. Stacks on top of the global `AGENTS.md
 
 - Home's "now" line: `src/assets/now.ts`. Hidden when `null`, blank, future-dated or 30 days old (`src/lib/now.ts`).
 - Series and related posts: `src/assets/series.ts`, by devpad post slug and project URL name (`Project.project_id`). `post.project_ids` holds `Project.id` instead.
+- Post drawings (optional): add `src/assets/art/<slug>.svg`; it shows on the post, and on home while that post is newest. Posts without one look plain. `viewBox="0 0 360 240"`, `currentColor` only, no background or text, ≤3 KB, ids prefixed `<slug>-`; 3-unit contours, 2-unit details, 4-unit emphasis, round joins, construction lines at .32 opacity, hatching as a 7-unit tile rotated 24°, four corner registration crosses. Copy an existing one. `PostArt.astro` hides it from screen readers.
 
 ## Lint and format
 

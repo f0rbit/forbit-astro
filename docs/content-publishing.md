@@ -10,6 +10,10 @@ With the hook, the post appears once the build finishes. To force a refresh, tri
 
 Without a rebuild, the caches expire on their own. Times are in `src/utils.ts` (`TTL_SECONDS`); posts are fresh for 30 minutes and served stale while revalidating for another 30.
 
+## A drawing for a post
+
+Optional: add `src/assets/art/<slug>.svg`, then commit and push. It shows on the post, and on the home page while that post is the newest. Posts without one just look plain. Use a `360×240` viewBox, `currentColor` only, the line weights, hatching and registration marks of the existing drawings, ids prefixed with the slug, and at most 3 KB. The site hides it from screen readers.
+
 ## RSS delay
 
 `/rss.xml` is cached as a whole for 30 minutes, on top of the 30-minute post cache it is built from. Without a rebuild a new post can take an hour or more to show in the feed. Feed readers add their own polling interval. The response also sends `s-maxage=1800, stale-while-revalidate=86400`, which any shared cache in front of the Worker may honour.

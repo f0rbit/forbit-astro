@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 240" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round">
+<defs><pattern id="post-identity-attacks-h" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(24)"><path d="M3 0V7" stroke-width="2"/></pattern></defs>
+<g opacity=".32" stroke-width="2"><path d="M14 22h14m-7-7v14M332 22h14m-7-7v14M14 218h14m-7-7v14M332 218h14m-7-7v14M24 120H336M147 8V232"/><path d="M320 166A135 135 0 0 1 189 139M285 55l36 111M285 55l-48 118" stroke-dasharray="5 6"/></g>
+<circle cx="147" cy="120" r="101"/><circle cx="147" cy="120" r="32" fill="url(#post-identity-attacks-h)"/><circle cx="147" cy="120" r="5" fill="currentColor"/>
+<g stroke-width="2"><path d="M56 120a91 91 0 0 1 164-54M65 120a82 82 0 0 1 145-52M74 120a73 73 0 0 1 124-52M83 120a64 64 0 0 1 105-49M92 120a55 55 0 0 1 73-52M238 120a91 91 0 0 1-164 54M229 120a82 82 0 0 1-145 52M220 120a73 73 0 0 1-124 52M211 120a64 64 0 0 1-105 49M202 120a55 55 0 0 1-73 52"/></g>
+<circle cx="285" cy="55" r="20"/><circle cx="285" cy="55" r="10" fill="currentColor"/>
+<path d="M285 75v65l-26 30M295 73v71l-29 33M256 164l15 13-22 26-15-13z" stroke-width="4"/><path d="M238 185l15 13M294 31l7-15 14 7-10 18"/>
+</svg>

@@ -3,6 +3,7 @@ import "../../../styles/reading.css";
 import Page from "../../../layouts/Page.astro";
 import Breadcrumb from "../../../components/Breadcrumb.astro";
 import Notice from "../../../components/Notice.astro";
+import PostArt from "../../../components/PostArt.astro";
 import SeriesAside from "../../../components/SeriesAside.astro";
 import { cache_control } from "../../../lib/http";
 import { article_json_ld } from "../../../lib/json-ld";
@@ -103,6 +104,7 @@ const og_image = post ? `https://forbit.dev/og/blog/${group}/${slug}.png` : unde
 							project <a href={`/projects/${project.project_id}`}>{project.name} →</a>
 						</p>
 					)}
+					<PostArt slug={post.slug} />
 				</header>
 				<div class:list={[{ reading: series }]}>
 					{series && <SeriesAside name={series.name} parts={parts} current={series.number} project={project} />}
@@ -163,6 +165,38 @@ const og_image = post ? `https://forbit.dev/og/blog/${group}/${slug}.png` : unde
 		.reading {
 			grid-template-columns: minmax(0, 1fr);
 			gap: var(--space-lg);
+		}
+	}
+	/* The post's drawing: outside the reading column, or at the series header's edge. */
+	:global(.intro:has(> .plate)) {
+		position: relative;
+		padding-inline-end: calc(5.625rem + var(--space-lg));
+	}
+	:global(.intro > .plate) {
+		position: absolute;
+		inset-inline-end: 0;
+		top: 0;
+		width: 5.625rem;
+		opacity: 0.72;
+	}
+	:global(.centered .intro:has(> .plate)) {
+		padding-inline-end: 0;
+	}
+	:global(.centered .intro > .plate) {
+		inset-inline: calc(100% + var(--space-xl)) auto;
+	}
+	/* No room beside the title: tuck it above, next to the back link or breadcrumb. */
+	@media (max-width: 960px) {
+		:global(.intro:has(> .plate)) {
+			margin-top: var(--space-xl);
+			padding-inline-end: 0;
+		}
+		:global(.intro > .plate),
+		:global(.centered .intro > .plate) {
+			inset: auto 0 100% auto;
+		}
+		:global(nav[aria-label="Breadcrumb"]:has(+ .intro > .plate)) {
+			max-width: calc(100% - 5.625rem - var(--space-ms));
 		}
 	}
 </style>

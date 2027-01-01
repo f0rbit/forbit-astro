@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 240" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round">
+<defs><pattern id="todo-tracker-typescript-h" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(24)"><path d="M3 0V7" stroke-width="2"/></pattern></defs>
+<g opacity=".32" stroke-width="2"><path d="M14 22h14m-7-7v14M332 22h14m-7-7v14M14 218h14m-7-7v14M332 218h14m-7-7v14M38 203H328"/><path d="M20 128h320M162 21v198" stroke-dasharray="5 6"/></g>
+<path d="M130 42l58-19 30 161-58 19zM130 42l-13 4 28 161 15-4" stroke-width="4"/>
+<path d="M130 42l-13 4 28 161 15-4zM155 102l32-11 8 47-32 10z" fill="url(#todo-tracker-typescript-h)"/>
+<path d="M31 113l32-11 8 47-32 10zM31 113l18-6m14-5 19 7 8 46-19-6M39 159l19 6 32-10M256 111l32-11 8 47-32 10zM288 100l19 7 8 46-19-6M264 157l19 6 32-10"/>
+<path d="M96 122l46-14m-42 42 46-14m63-21 31-10m-25 38 31-10" stroke-width="2" stroke-dasharray="5 5"/>
+<circle cx="71" cy="56" r="22" fill="url(#todo-tracker-typescript-h)"/>
+<path d="M62 180l18 29H44zM94 53h12M90 71l14 8" stroke-width="2"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 240" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round">
+<defs><pattern id="rescoping-devpad-h" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(24)"><path d="M3 0V7" stroke-width="2"/></pattern></defs>
+<g opacity=".32" stroke-width="2"><path d="M14 22h14m-7-7v14M332 22h14m-7-7v14M14 218h14m-7-7v14M332 218h14m-7-7v14M27 205H329"/><path d="M158 13v210M40 117h279M156 124l72-65 63 7m-62-7 12-38" stroke-dasharray="5 6"/></g>
+<path d="M135 203q21-51-3-92l-9-27 13-5 13 28 32-21 10 11-36 26q14 37-2 80M139 153l-42-36-7 7 50 49" stroke-width="4"/>
+<path d="M125 79Q70 79 55 24q62 0 70 55z" fill="url(#rescoping-devpad-h)"/><path d="M125 79L74 39M134 80q1-50 47-54-5 45-47 54z"/>
+<path d="M250 129L179 63q12 45 64 80l19 22M249 136l-84-17q30 30 82 28l29-13M251 130l22-7M249 148l9 19" />
+<circle cx="249" cy="138" r="6" fill="currentColor"/><ellipse cx="299" cy="126" rx="24" ry="18" transform="rotate(-22 299 126)"/><ellipse cx="276" cy="183" rx="18" ry="24" transform="rotate(-34 276 183)"/>
+<path d="M41 144q27-15 50 10-15 16-50-10zm40 34q-25-4-35 19 25 3 35-19z" opacity=".6"/>
+</svg>

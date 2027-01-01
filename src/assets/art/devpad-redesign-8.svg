@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 240" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round">
+<defs><pattern id="devpad-redesign-8-h" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(24)"><path d="M3 0V7" stroke-width="2"/></pattern></defs>
+<g opacity=".32" stroke-width="2"><path d="M14 22h14m-7-7v14M332 22h14m-7-7v14M14 218h14m-7-7v14M332 218h14m-7-7v14M37 207h278M90 31v188M242 31v188"/><path d="M16 45Q61 132 166 140Q274 136 336 45M166 10v133" stroke-dasharray="5 6"/></g>
+<path d="M90 144h152v63H90zM141 164h50v16h-50zM148 181v5h36v-5M90 144l16-10m159-24h33"/>
+<path d="M141 164h50v7h-50zM242 144l56-34v63l-56 34zM106 135l-6-9h136l-6 9z" fill="url(#devpad-redesign-8-h)"/>
+<path d="M133 116V42h13l6-13h28l6 13h13v74zM104 119L43 76l34-47 47 37v39zM226 119l66-43-34-47-49 37v39z" stroke-width="4"/>
+<path d="M146 58h40m-40 14h40m-40 14h40m-40 14h23M65 66l5 19 37-22M218 84l9-18 21 6 4-20 17 6" stroke-width="4"/>
+<path d="M47 96l27 19m-38-6 17 12m224-16 18-13" stroke-width="2"/>
+<circle cx="104" cy="157" r="2"/><circle cx="228" cy="157" r="2"/>
+</svg>
