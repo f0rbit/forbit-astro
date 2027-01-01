@@ -5,6 +5,9 @@
 @import "@f0rbit/ui/styles/utilities";
 /* Not a public export until f0rbit/ui#54, so the shipped source is imported by path. */
 @import "../../node_modules/@f0rbit/ui/src/styles/components/breadcrumb.css" layer(components);
+/* _base carries the touch hit areas for .btn. */
+@import "../../node_modules/@f0rbit/ui/src/styles/components/_base.css" layer(components);
+@import "../../node_modules/@f0rbit/ui/src/styles/components/button.css" layer(components);
 
 @layer site {
 	:root {
@@ -26,7 +29,8 @@
 		color: var(--fg);
 		overflow-wrap: anywhere;
 	}
-	a {
+	/* Link buttons keep the library's colour and focus ring. */
+	a:where(:not(.btn)) {
 		color: inherit;
 		text-underline-offset: 0.21em;
 		text-decoration-thickness: 1px;
@@ -43,7 +47,7 @@
 	:focus-visible {
 		outline-color: var(--focus);
 	}
-	a:focus-visible,
+	a:where(:not(.btn)):focus-visible,
 	summary:focus-visible {
 		outline: var(--space-2xs) solid var(--focus);
 		outline-offset: var(--space-2xs);
@@ -153,26 +157,21 @@
 	}
 	.foot nav {
 		display: flex;
-		/* The 44px targets would hold the last icon inside the content edge. */
-		margin-inline-end: calc((var(--text-lg) - var(--tap-target)) / 2);
+		gap: var(--space-xs);
 	}
-	.foot a {
+	.foot > a {
 		display: grid;
 		place-items: center;
 		min-height: var(--tap-target);
 	}
-	.foot nav a {
-		width: var(--tap-target);
-		border-radius: var(--radius-sm);
-	}
-	.foot a:hover,
-	.foot a:focus-visible {
+	.foot > a:hover,
+	.foot > a:focus-visible {
 		background: var(--bg-alt);
 		color: var(--fg);
 	}
 	.foot svg {
-		width: var(--text-lg);
-		height: var(--text-lg);
+		width: var(--text-base);
+		height: var(--text-base);
 		fill: none;
 		stroke: currentColor;
 		stroke-width: 2;
