@@ -45,11 +45,12 @@ const line = visible_now(now, utc_day(now_ms));
 
 <Page
 	title="forbit"
-	description="forbit, software engineer in Brisbane. I build developer tools, games & websites."
+	description="software engineer, brisbane. aspiring artist & writer"
 	canonical="https://forbit.dev"
 	ogImage="https://forbit.dev/og/default.png"
 	jsonLd={website_json_ld()}
 >
+	<p class="tagline">software engineer, brisbane. aspiring artist &amp; writer</p>
 	{
 		lead ? (
 			<article class="lead">
@@ -107,30 +108,30 @@ const line = visible_now(now, utc_day(now_ms));
 	}
 	{posts_failed && <Notice {...NOTICES.posts} href="/projects" link="browse projects →" />}
 	{!posts_failed && !lead && <Notice {...NOTICES.posts_empty} />}
-	<section>
-		<p class="profile">
-			<a href="/about">forbit</a>, software engineer in Brisbane. i build developer tools, games &amp; websites.
-		</p>
-		{
-			line && (
-				<p class="now">
-					<span class="meta">
-						now &nbsp; / &nbsp; <time datetime={line.date}>{format_date(line.date)}</time>
-					</span>
-					<span>{line.text}</span>
-				</p>
-			)
-		}
-	</section>
+	{
+		line && (
+			<p class="now">
+				<span class="meta">
+					now &nbsp; / &nbsp; <time datetime={line.date}>{format_date(line.date)}</time>
+				</span>
+				<span>{line.text}</span>
+			</p>
+		)
+	}
 </Page>
 
 <style>
+	.tagline {
+		margin-top: var(--space-ml);
+		font-size: var(--text-xs);
+		color: var(--fg-subtle);
+	}
 	/* The newest post leads the page. */
 	.lead {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-lg);
-		padding-block: var(--air);
+		padding-block: var(--space-xl) var(--air);
 	}
 	.lead h1 {
 		font: 500 clamp(var(--text-3xl), 5.4vw, calc(2 * var(--text-3xl))) / 1.04 var(--font);
@@ -149,22 +150,12 @@ const line = visible_now(now, utc_day(now_ms));
 	.lead .read {
 		justify-self: start;
 	}
-	.profile {
-		margin-top: var(--air);
-		max-width: 43ch;
-		font-size: var(--text-xl);
-		line-height: 1.45;
-		letter-spacing: -0.02em;
-	}
-	.profile a {
-		text-decoration: underline;
-	}
 	.now {
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-md);
 		align-items: baseline;
-		margin-top: var(--space-ml);
+		margin-top: var(--air);
 		color: var(--fg-muted);
 	}
 	.now .meta {
@@ -173,6 +164,7 @@ const line = visible_now(now, utc_day(now_ms));
 	@media (max-width: 768px) {
 		.lead {
 			gap: var(--space-ml);
+			padding-top: var(--space-lg);
 		}
 		.lead h1 {
 			max-width: 13ch;
