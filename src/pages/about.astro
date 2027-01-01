@@ -31,7 +31,7 @@ Astro.response.headers.set("Cache-Control", cache_control(3600));
 	</p>
 	<nav class="cluster jump" aria-label="Skip ahead">
 		<a href="#current-work">current work ↓</a>
-		<a href="https://thomas-materne.com">gallery ↗</a>
+		<button type="button" popovertarget="wip">gallery</button>
 		<a href="https://github.com/f0rbit">GitHub ↗</a>
 	</nav>
 	<section class="block experience">
@@ -62,6 +62,18 @@ Astro.response.headers.set("Cache-Control", cache_control(3600));
 	}
 	.bio a {
 		text-decoration: underline;
+	}
+	/* Looks like the links beside it; the popup lives in the footer. */
+	.jump button {
+		min-height: var(--section);
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-decoration: underline 1px;
+		text-underline-offset: 0.21em;
+		cursor: pointer;
 	}
 	.experience h3 {
 		margin-top: 0;

@@ -43,14 +43,14 @@
 				<path d="M9 18c-4.51 2-5-2-7-2" />
 			</svg>
 		</a>
-		<a class="btn btn-secondary btn-icon" href="https://thomas-materne.com" aria-label="Gallery" title="Gallery">
+		<button type="button" class="btn btn-secondary btn-icon" popovertarget="wip" aria-label="Gallery" title="Gallery">
 			<svg viewBox="0 0 24 24" aria-hidden="true">
 				<path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16" />
 				<path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2" />
 				<circle cx="13" cy="7" r="1" fill="currentColor" />
 				<rect x="8" y="2" width="14" height="14" rx="2" />
 			</svg>
-		</a>
+		</button>
 		<a class="btn btn-secondary btn-icon" href="https://blends.blog/music" aria-label="Music" title="Music">
 			<svg viewBox="0 0 24 24" aria-hidden="true">
 				<path d="M9 18V5l12-2v13" />
@@ -59,4 +59,6 @@
 			</svg>
 		</a>
 	</nav>
+	{/* The gallery isn't up yet. Focus moves here on open, so the text is read out. */}
+	<div id="wip" class="wip" popover="auto" role="dialog" aria-label="Gallery" tabindex="-1" autofocus>WIP</div>
 </footer>

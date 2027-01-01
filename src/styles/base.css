@@ -173,6 +173,25 @@
 		stroke-linecap: round;
 		stroke-linejoin: round;
 	}
+	/* The library's tooltip look. Centred on screen unless it can sit above the button that opened it. */
+	.wip {
+		margin: auto;
+		padding: var(--space-xs) var(--space-ms);
+		border: 1px solid var(--border);
+		border-radius: var(--radius-lg);
+		background: var(--bg);
+		box-shadow: var(--shadow-sm);
+		color: var(--fg);
+	}
+	@supports (position-area: top) {
+		.wip {
+			position-anchor: auto;
+			position-area: top;
+			position-try-fallbacks: flip-block;
+			inset: auto;
+			margin: 0 0 var(--space-xs);
+		}
+	}
 	/* page headings */
 	.display {
 		font: 500 var(--display) / 1.04 var(--font);
