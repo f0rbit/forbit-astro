@@ -1,8 +1,10 @@
 /* Repeated from base.css so the order holds whichever sheet loads first. */
 @layer reset, tokens, components, utilities, site;
 
-/* Not a public export until f0rbit/ui#54. */
+/* Not public exports until f0rbit/ui#54. `_base` holds the timeline's connector and indicator. */
 @import "../../node_modules/@f0rbit/ui/src/styles/components/calendar-heatmap.css" layer(components);
+@import "../../node_modules/@f0rbit/ui/src/styles/components/_base.css" layer(components);
+@import "../../node_modules/@f0rbit/ui/src/styles/components/timeline.css" layer(components);
 
 @layer site {
 	.calendar-heatmap {
@@ -36,14 +38,6 @@
 	.calendar-heatmap-months {
 		width: calc(var(--weeks) * (var(--heatmap-cell) + var(--heatmap-gap)) - var(--heatmap-gap));
 	}
-	.calendar-heatmap-day[aria-current] {
-		outline: 1px solid var(--fg);
-		outline-offset: 1px;
-	}
-	.calendar-heatmap-day:focus-visible {
-		outline: 2px solid var(--focus);
-		outline-offset: 1px;
-	}
 	.calendar-heatmap-foot {
 		flex-wrap: wrap;
 		margin-top: var(--space-xs);
@@ -52,9 +46,64 @@
 		color: var(--fg-subtle);
 	}
 
+	/* One item per repo per day, tightened to the site's scale. */
+	.timeline-item {
+		gap: var(--space-ms);
+	}
+	.timeline-item .vertical-indicator {
+		width: var(--space-md);
+		height: var(--text-sm-lh);
+	}
+	.timeline-item .vertical-connector {
+		left: calc(var(--space-md) / 2);
+		top: calc(var(--text-sm-lh) + var(--space-2xs));
+	}
+	.timeline-dot {
+		width: var(--space-sm);
+		height: var(--space-sm);
+	}
+	.timeline-content {
+		padding-top: 0;
+	}
+	.timeline-title {
+		font-weight: 400;
+		color: var(--fg-muted);
+	}
+	.timeline-title b {
+		font-weight: var(--font-semibold);
+		color: var(--fg);
+	}
+	.day-anchor {
+		scroll-margin-top: var(--section);
+	}
+	/* Off-screen rows aren't laid out until scrolled to. */
+	.timeline .rows {
+		--row: calc(var(--text-xs-lh) + 2 * var(--space-sm));
+		content-visibility: auto;
+		contain-intrinsic-block-size: auto calc(var(--rows) * var(--row));
+	}
+	.timeline .event {
+		grid-template-columns: 7ch minmax(0, 1fr);
+	}
+	/* A row with no hash, and every message, sits in the message column. */
+	.timeline .event span:last-child {
+		grid-column: 2;
+	}
+	/* Containment clips anything drawn outside the rows, so the focus ring goes inside. */
+	.timeline .event:focus-visible {
+		outline-offset: calc(-1 * var(--space-2xs));
+	}
+	.carried {
+		padding-inline-start: var(--space-md);
+	}
+
 	@media (max-width: 768px) {
 		.calendar-heatmap-legend {
 			margin-left: 0;
+		}
+		/* Messages mostly wrap to a second line. */
+		.timeline .rows {
+			--row: calc(2 * var(--text-xs-lh) + 2 * var(--space-sm));
 		}
 	}
 }

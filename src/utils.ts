@@ -1,5 +1,13 @@
 import { ok, err } from "@devpad/api";
-import { BLOG_GROUP, type ActivityWindow, type BlogGroup, type Loaded, type Post, type Project } from "./types";
+import {
+	BLOG_GROUP,
+	type ActivityWindow,
+	type BlogGroup,
+	type HistoryWindow,
+	type Loaded,
+	type Post,
+	type Project,
+} from "./types";
 import { cached_fetch, fetched_now, type CacheCtx, type CachedFetchOpts, type Fetched } from "./lib/cache";
 import type { AppProviders, ProviderError, Result } from "./providers/types";
 import { RELATED, SERIES } from "./assets/series";
@@ -11,6 +19,7 @@ export const TTL_SECONDS = {
 	blog: 1800,
 	"blog-html": 1800,
 	timeline: 300,
+	history: 900,
 } as const;
 
 export type AppLocals = {
@@ -21,6 +30,8 @@ export type AppLocals = {
 
 /** `reaches` is the oldest UTC day the activity covers. */
 export type Activity = Loaded<FeedItem[]> & { reaches: string };
+
+export type History = Loaded<Pick<HistoryWindow, "commits" | "others">> & Pick<HistoryWindow, "reaches">;
 
 export type PostSeries = {
 	name: string;
@@ -92,13 +103,29 @@ export async function load_posts(locals: AppLocals): Promise<Result<Loaded<Post[
 	});
 }
 
+// A refresh that lost a later page is a partial failure: keep the whole window we had.
+const keeps_whole = (next: { complete: boolean }, stored: { complete: boolean }): boolean =>
+	next.complete || !stored.complete;
+
+export async function load_history(locals: AppLocals): Promise<Result<History, ProviderError>> {
+	const result = await get_cached<HistoryWindow>(locals, {
+		name: "history",
+		ttlSeconds: TTL_SECONDS.history,
+		fetcher: () => locals.providers.mediaTimeline.history(),
+		replaces: keeps_whole,
+	});
+	if (!result.ok) return result;
+	const { value, fetched_at } = result.value;
+	const { commits, others, complete, reaches } = value;
+	return ok({ value: { commits, others }, complete, reaches, fetched_at });
+}
+
 export async function load_activity(locals: AppLocals, now_ms: number): Promise<Result<Activity, ProviderError>> {
 	const result = await get_cached<ActivityWindow>(locals, {
 		name: "timeline",
 		ttlSeconds: TTL_SECONDS.timeline,
 		fetcher: () => locals.providers.mediaTimeline.fetch({ since: timeline_since(now_ms) }),
-		// A refresh that lost a later page is a partial failure: keep the whole window we had.
-		replaces: (next, stored) => next.complete || !stored.complete,
+		replaces: keeps_whole,
 	});
 	if (!result.ok) return result;
 	const { value, fetched_at } = result.value;

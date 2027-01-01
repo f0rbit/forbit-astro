@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from "bun:test";
 import {
 	find_public,
 	load_activity,
+	load_history,
 	load_post_group,
 	load_posts,
 	load_projects,
@@ -245,6 +246,36 @@ describe("Data Loading Integration", () => {
 			const loaded = value_of(await load_activity(locals, NOW));
 
 			expect(loaded).toMatchObject({ value: EXPECTED_FEED_ITEMS, complete: true });
+		});
+	});
+
+	describe("load_history", () => {
+		const with_fixture = () => {
+			providers.mediaTimeline.response = ProfileTimelineResponseSchema.parse(PROFILE_TIMELINE_RAW);
+		};
+
+		it("is cached apart from the year's activity, and keeps its copy when a refresh fails", async () => {
+			with_fixture();
+			const history = value_of(await load_history(locals));
+			const fetched_at = now();
+			providers.mediaTimeline.response = { ...providers.mediaTimeline.response, data: { groups: [] } };
+
+			// The one extra row is the closed PR's commit.
+			const feed = EXPECTED_FEED_ITEMS.map((item) => item.sha);
+			const shas = history.value.commits.map((commit) => commit.sha);
+			expect(shas.filter((sha) => sha !== "aaa4".repeat(10))).toEqual(feed);
+			expect(shas).toHaveLength(feed.length + 1);
+			expect(value_of(await load_activity(locals, Date.parse("2026-12-06"))).value).toEqual([]);
+
+			providers.mediaTimeline.failures.add("history");
+			advance(PAST_STALE);
+			expect(value_of(await load_history(locals))).toMatchObject({ value: history.value, fetched_at });
+		});
+
+		it("is err when devpad fails with nothing stored", async () => {
+			providers.mediaTimeline.failures.add("history");
+
+			expect((await load_history(locals)).ok).toBe(false);
 		});
 	});
 

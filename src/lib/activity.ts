@@ -4,13 +4,12 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** How far back forbit asks devpad for activity: a year of public history. */
 export const TIMELINE_WINDOW_DAYS = 365;
-export const DAY_PAGE_ROWS = 25;
 export const TRACE_WEEKS = 52;
 const SUPPORTING_LINES = 1;
 
 export type PullRequest = { number: number; url: string; commits: number };
 
-/** Every feed row is a commit: merged PRs become their merge commit, unmerged PRs are dropped. */
+/** Every feed row is a commit: merged PRs become their merge commit, unmerged PRs are dropped (see `to_history`). */
 export type FeedItem = {
 	sha: string;
 	title: string;
@@ -22,6 +21,14 @@ export type FeedItem = {
 	/** Set only on a merged pull request's row, which stands for `pr.commits` commits. */
 	pr?: PullRequest;
 };
+
+export type CarriedCommit = { sha: string; title: string; url: string };
+
+/** A feed row plus, for a merged PR, those of its own commits that devpad sent. */
+export type HistoryItem = FeedItem & { carried?: CarriedCommit[] };
+
+/** A row that counts as no commit: a post, a comment, or an unmerged PR devpad sent no commits for. */
+export type OtherItem = { source: string; type: string; title: string; url: string; date: number };
 
 export type HeadlineKind = "release" | "pr" | "feature" | "fix" | "other";
 
@@ -47,8 +54,6 @@ export type RepoWeek = {
 	/** All of the week's rows, newest first. */
 	rows: FeedItem[];
 };
-
-export type DayPage = { day: string; total: number; page: number; pages: number; rows: FeedItem[] };
 
 export type RepoActivity = { repo: string; date: number; week: RepoWeek };
 
@@ -113,6 +118,56 @@ export function to_feed_items(groups: DateGroup[]): FeedItem[] {
 	return dedupe_by_sha(groups.flatMap((group) => group.items.flatMap(items_from_entry))).toSorted(newest_first);
 }
 
+function pull_from_entry(entry: TimelineItem | CommitGroup) {
+	if (entry.type === "commit_group" || entry.payload.type !== "pull_request") return [];
+	const { url, timestamp, payload } = entry;
+	const commits = payload.commits.map((commit) => ({ ...commit, title: commit.message.split("\n")[0] }));
+	return [{ ...payload, commits, url, date: Date.parse(timestamp) }];
+}
+
+type Pull = ReturnType<typeof pull_from_entry>[number];
+
+function other_from_entry(entry: TimelineItem | CommitGroup): OtherItem[] {
+	if (entry.type === "commit_group" || entry.type === "commit" || entry.type === "pull_request") return [];
+	const { platform, type, title, url, timestamp } = entry;
+	return [{ source: platform, type, url, title: title || url, date: Date.parse(timestamp) }];
+}
+
+// devpad sends no date for a PR's commits, so they take the PR's.
+const commits_of_pull = ({ commits, repo, date }: Pull): FeedItem[] =>
+	commits.map(({ sha, title, url }) => ({ sha, title, permalink: url, date, repo }));
+
+const row_for_pull = ({ repo, number, state, title, url, date }: Pull): OtherItem => {
+	const label = `${title} (#${number.toString()} · ${state})`;
+	return { source: short_name(repo), type: "pull request", title: label, url, date };
+};
+
+/** Everything devpad sent, including the unmerged PRs' commits and the items the feed drops. */
+export function to_history(groups: DateGroup[]): { commits: HistoryItem[]; others: OtherItem[] } {
+	const entries = groups.flatMap((group) => group.items);
+	const pulls = entries.flatMap(pull_from_entry);
+	const merged = pulls.filter((pull) => pull.state === "merged");
+	const unmerged = pulls.filter((pull) => pull.state !== "merged");
+	const rows = to_feed_items(groups);
+	const own_row = new Set(rows.map((row) => row.sha));
+	const carried = new Map(merged.map((pull) => [pull.url, pull.commits.toReversed()]));
+	const listed = rows.map((row) => {
+		if (!row.pr) return row;
+		// A commit that already has a row of its own isn't listed a second time.
+		const commits = (carried.get(row.pr.url) ?? []).filter((c) => c.sha === row.sha || !own_row.has(c.sha));
+		return { ...row, carried: commits.map(({ sha, title, url }) => ({ sha, title, url })) };
+	});
+	// What a row or a merged PR's count already covers; the rest is counted once each.
+	const counted = new Set([...own_row, ...merged.flatMap((p) => [...p.commit_shas, p.merge_commit_sha ?? ""])]);
+	const extra = unmerged.flatMap(commits_of_pull).filter((commit) => !counted.has(commit.sha));
+	const unique = new Map(extra.map((commit) => [commit.sha, commit]));
+	const bare = unmerged.filter((pull) => pull.commits.length === 0).map(row_for_pull);
+	return {
+		commits: [...listed, ...unique.values()].toSorted(newest_first),
+		others: [...entries.flatMap(other_from_entry), ...bare],
+	};
+}
+
 /**
  * One entry per counted commit. Every total goes through this: a merged PR counts its own commits
  * (at least one, never the merge commit on top) on the PR's date.
@@ -166,28 +221,6 @@ function count_by(items: FeedItem[], key: (item: FeedItem) => string): Map<strin
 /** Commits per UTC day. Days without commits are absent. */
 export function daily_counts(items: FeedItem[]): Record<string, number> {
 	return Object.fromEntries(count_by(items, (item) => utc_day(item.date)));
-}
-
-export function latest_active_day(items: FeedItem[]): string | null {
-	const latest = items.toSorted(newest_first).at(0);
-	return latest ? utc_day(latest.date) : null;
-}
-
-/**
- * One page of a day's rows. `total` counts commits, pages count rows.
- * A quiet day is page 1 of 1 with no rows; null means the page doesn't exist.
- */
-export function day_page(items: FeedItem[], day: string, page = 1): DayPage | null {
-	const rows = items.filter((item) => utc_day(item.date) === day).toSorted(newest_first);
-	const pages = Math.max(1, Math.ceil(rows.length / DAY_PAGE_ROWS));
-	if (!Number.isInteger(page) || page < 1 || page > pages) return null;
-	return {
-		day,
-		total: commit_events(rows).length,
-		page,
-		pages,
-		rows: rows.slice((page - 1) * DAY_PAGE_ROWS, page * DAY_PAGE_ROWS),
-	};
 }
 
 /** Commits per Monday-UTC week, oldest first, ending with the week of `today`. */

@@ -22,10 +22,14 @@ type Outcome = { status: number; notes: string[]; sizes: string };
 // Upstream failures are cached for 60 s, so a sooner retry would only read the same failure back.
 const RETRY_MS = 65_000;
 
-// CSS is 9 KB shared, +2 for prose and +3 for the calendar. JS is the pulse script, +40 for the calendar.
+// CSS is 9 KB shared, +2 for prose and +3 for the calendar and timeline. JS is the pulse script,
+// +40 for the calendar. /timeline has no HTML ceiling: it renders all history on purpose.
 const PAGE: Budget = { css: 9, js: 2.5 };
 const READING: Budget = { css: 11, js: 2.5 };
-const TIMELINE: Budget = { html: 18, raw: 160, css: 12, js: 42.5 };
+const TIMELINE: Budget = { css: 12, js: 42.5 };
+
+// Far fewer than all history holds: fewer means it was cut short.
+const TIMELINE_MIN_ROWS = 500;
 
 // Fallback when the sitemap can't name a post: the first part of a finished series.
 const STABLE_POST = "/blog/dev/devpad-redesign-1";
@@ -43,6 +47,13 @@ const rows_match = (pattern: RegExp, what: string) => (body: string) => {
 
 const HOME_ROW = /data-repo="[^"/]+\/[^"]+"/;
 const TIMELINE_ROW = /href="https:\/\/github\.com\/[^"]+"[\s\S]*activity-hash[^>]*>\s*[0-9a-f]{7}\s*</;
+
+const whole_timeline = (body: string): string | undefined => {
+	const rows = body.split(ACTIVITY_EVENT).length - 1;
+	if (rows < TIMELINE_MIN_ROWS) return `${rows.toString()} activity rows, want ${TIMELINE_MIN_ROWS.toString()}`;
+	if (!/class="(?:[^"]* )?timeline(?: [^"]*)?"/.test(body)) return "no .timeline list";
+	return rows_match(TIMELINE_ROW, "sha link")(body);
+};
 
 const has_post_urls = (body: string) =>
 	/<loc>[^<]*\/blog\/[^/<]+\/[^/<]+<\/loc>/.test(body) ? undefined : "no post URLs";
@@ -64,7 +75,7 @@ const checks_for = (post: string): Check[] => [
 		status: 200,
 		type: "text/html",
 		includes: ACTIVITY_EVENT,
-		inspect: rows_match(TIMELINE_ROW, "sha link"),
+		inspect: whole_timeline,
 		budget: TIMELINE,
 	},
 	{ path: post, status: 200, type: "text/html", budget: READING },

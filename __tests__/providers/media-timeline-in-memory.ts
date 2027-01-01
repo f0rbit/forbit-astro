@@ -1,6 +1,11 @@
 import { ok, err } from "@devpad/api";
 import type { ProfileTimelineResponse } from "@devpad/api";
-import { to_window, type MediaTimelineParams, type MediaTimelineProvider } from "../../src/providers/media-timeline";
+import {
+	to_history_window,
+	to_window,
+	type MediaTimelineParams,
+	type MediaTimelineProvider,
+} from "../../src/providers/media-timeline";
 
 type Fake = MediaTimelineProvider & {
 	response: ProfileTimelineResponse;
@@ -27,6 +32,10 @@ export function in_memory_media_timeline(): Fake {
 			fake.calls.push(params);
 			if (fake.failures.has("fetch")) return err({ code: "forced_failure", message: "fetch forced failure" });
 			return ok(to_window(params.since, fake.response.meta, fake.response.data.groups));
+		},
+		history: async () => {
+			if (fake.failures.has("history")) return err({ code: "forced_failure", message: "history forced failure" });
+			return ok(to_history_window(fake.response.meta, fake.response.data.groups));
 		},
 	};
 	return fake;

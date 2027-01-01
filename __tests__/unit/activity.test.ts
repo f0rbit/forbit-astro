@@ -3,9 +3,7 @@ import { ProfileTimelineResponseSchema } from "@devpad/api/schema/media";
 import {
 	commit_events,
 	daily_counts,
-	day_page,
 	events_for_repo,
-	latest_active_day,
 	latest_by_repo,
 	repo_name,
 	repo_weeks,
@@ -155,44 +153,9 @@ describe("an empty repo", () => {
 	it("has no weeks, days or latest activity, and a flat trace", () => {
 		expect(none).toEqual([]);
 		expect(daily_counts(none)).toEqual({});
-		expect(latest_active_day(none)).toBeNull();
 		expect(latest_by_repo(none, "2026-12-30")).toEqual([]);
 		expect(repo_weeks(none, "2026-12-30")).toEqual([]);
 		expect(weekly_trace(none, "2026-12-30")).toEqual(Array.from({ length: 52 }, () => 0));
-	});
-});
-
-describe("day_page", () => {
-	const tied = Array.from({ length: 30 }, (_, index) =>
-		row("2026-12-07T10:00:00Z", "feat: tied", { sha: `sha-${(index + 10).toString()}` }),
-	);
-	const shuffled = [...tied.slice(17), ...tied.slice(0, 17).toReversed()];
-
-	it("splits tied timestamps over two pages by SHA, each row once", () => {
-		const first = day_page(shuffled, "2026-12-07");
-		const second = day_page(shuffled, "2026-12-07", 2);
-		expect(first?.rows).toHaveLength(25);
-		expect(first?.pages).toBe(2);
-		expect([...(first?.rows ?? []), ...(second?.rows ?? [])].map((r) => r.sha)).toEqual(tied.map((r) => r.sha));
-	});
-
-	it("counts commits in the total and rows in the pages", () => {
-		const items = [row("2026-12-07T10:00:00Z", "feat: pr", { pr_commits: 40 })];
-		expect(day_page(items, "2026-12-07")).toMatchObject({ total: 40, pages: 1, page: 1 });
-	});
-
-	it("shows a zero day as one empty page", () => {
-		expect(day_page(tied, "2026-12-25")).toEqual({ day: "2026-12-25", total: 0, page: 1, pages: 1, rows: [] });
-	});
-
-	it("is null past the end and for a page that isn't a positive integer", () => {
-		expect([3, 0, -1, 1.5, Number.NaN].map((page) => day_page(tied, "2026-12-07", page))).toEqual([
-			null,
-			null,
-			null,
-			null,
-			null,
-		]);
 	});
 });
 
@@ -337,16 +300,14 @@ describe("totals", () => {
 	const counts = daily_counts(items);
 	const repos = latest_by_repo(items, "2026-12-30").map((r) => events_for_repo(items, r.repo));
 
-	it("agree across the calendar, day pages, traces and weeks", () => {
+	it("agree across the calendar, traces and weeks", () => {
 		expect(sum(Object.values(counts))).toBe(total);
-		expect(sum(Object.keys(counts).map((day) => day_page(items, day)?.total ?? 0))).toBe(total);
 		expect(sum(repos.flatMap((rows) => weekly_trace(rows, "2026-12-30")))).toBe(total);
 		expect(sum(repos.flatMap((rows) => repo_weeks(rows, "2026-12-30").map((w) => w.commits)))).toBe(total);
 	});
 
 	it("counts a merged PR once, at its commit weight, without the merge commit on top", () => {
 		expect(counts["2026-12-05"]).toBe(6);
-		expect(day_page(items, "2026-12-05")?.rows.filter((r) => r.pr?.number === 10)).toHaveLength(1);
-		expect(latest_active_day(items)).toBe("2026-12-05");
+		expect(items.filter((r) => r.pr?.number === 10)).toHaveLength(1);
 	});
 });

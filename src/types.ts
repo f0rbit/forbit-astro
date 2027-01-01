@@ -1,10 +1,18 @@
 /// <reference types="astro/client" />
 
-import type { FeedItem } from "./lib/activity";
+import type { FeedItem, HistoryItem, OtherItem } from "./lib/activity";
 
 export type { Project } from "@devpad/api";
 
 export type ActivityWindow = { items: FeedItem[]; complete: boolean; reaches: string /* UTC YYYY-MM-DD */ };
+
+/** All history. `reaches` is null when complete, else the oldest UTC day read. */
+export type HistoryWindow = {
+	commits: HistoryItem[];
+	others: OtherItem[];
+	complete: boolean;
+	reaches: string | null;
+};
 
 /** `complete: false` means part of the source failed; `fetched_at` is when the oldest part was read (epoch ms). */
 export type Loaded<T> = { value: T; complete: boolean; fetched_at: number };

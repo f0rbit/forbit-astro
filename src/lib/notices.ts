@@ -34,7 +34,7 @@ export const NOTICES = {
 		link: "view timeline →",
 	},
 	activity_empty: {
-		title: "No public activity in the last 365 days.",
+		title: "No public activity yet.",
 		text: "Only work from public connections appears here.",
 		href: "/projects",
 		link: "browse projects →",

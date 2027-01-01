@@ -14,7 +14,7 @@ Project-specific conventions and gotchas. Stacks on top of the global `AGENTS.md
 - `src/styles/base.css` holds the shell and shared classes in `@layer site`, the last layer. Unlayered CSS would beat the library's media queries at every width; if you override a responsive rule, re-declare its variants. A page's scoped `<style>` is unlayered too, and needs `:global()` to reach elements a child component renders.
 - `.shell` remaps `--space-xl/lg/ml` and `--text-xl` to the compact scale, so use the tokens rather than fixed sizes.
 - `@f0rbit/ui` component sources are imported by relative path into `layer(components)`, in `base.css` and `calendar.css` only (not public exports until f0rbit/ui#54). Post and project pages import `src/styles/reading.css` (prose, reading column, end note); no other route loads prose CSS. Rules used by one screen live in that page's `<style>`.
-- Every route renders through `src/layouts/Page.astro` (`noindex`, `interior` props). Shared pieces: `Header`, `Footer`, `Notice`, `Entry`, `Events`, `Breadcrumb`; failure and 404 copy lives in `src/lib/notices.ts`.
+- Every route renders through `src/layouts/Page.astro` (`noindex`, `interior` props). Shared pieces: `Header`, `Footer`, `Notice`, `Entry`, `Breadcrumb`; failure and 404 copy lives in `src/lib/notices.ts`.
 - All dates are UTC (`format_date` in `src/lib/time.ts`; `en-GB` `Intl` spells September "Sept").
 
 ## Authored content
@@ -72,8 +72,10 @@ Project-specific conventions and gotchas. Stacks on top of the global `AGENTS.md
 ## Activity (devpad media profile)
 
 - Source: `client.media.profiles.timeline` for `DEVPAD_MEDIA_PROFILE`, using `DEVPAD_API_KEY`. Which repos and PRs are visible is decided in devpad; forbit renders what it returns.
-- `src/providers/media-timeline.ts` asks for 365 days, 500 per page, at most 3 pages. A failed first page is an error; a failed later page keeps the earlier ones. That, or hitting the cap, gives `complete: false` with `reaches` as the oldest date read.
-- `to_feed_items` (`src/lib/activity.ts`): commit rows only, newest first, unique by sha. A **merged** PR becomes the row for its merge commit (else its last commit) with `pr`, because devpad moves those commits off the commit groups; on a shared sha the PR row wins. Open or closed PRs produce nothing.
+- `src/providers/media-timeline.ts` asks for 365 days, 500 per page, at most 3 pages (`load_activity`: home and project pages). A failed first page is an error; a failed later page keeps the earlier ones. That, or hitting the cap, gives `complete: false` with `reaches` as the oldest date read.
+- `/timeline` renders all history (`load_history`, cache key `history`): no `since`, no `limit` (devpad rebuilds the timeline for every page), 20 s timeout, cursor followed with a 40-page safety stop. Rows are static HTML in the library's `Timeline` (`DayTimeline.tsx`, no client directive). It has no HTML budget: the owner asked for everything on one page, however slow.
+- `to_feed_items` (`src/lib/activity.ts`): commit rows only, newest first, unique by sha. A **merged** PR becomes the row for its merge commit (else its last commit) with `pr`, because devpad moves those commits off the commit groups; on a shared sha the PR row wins. Open or closed PRs produce nothing there.
+- `to_history` (`/timeline` only, by the owner's "absolutely everything") adds each merged PR's commit messages; the commits of open and closed-unmerged PRs as ordinary counted rows, unique by sha and dated by the PR (devpad sends no commit date with them); one uncounted row for an unmerged PR with no commit data; and uncounted posts and comments.
 - Counts go through `commit_events`: one per commit, `pr.commits` for a merged PR, never the merge commit on top.
 - Activity functions are pure and UTC: the caller passes the clock (`now_ms`, or `today` as `utc_day(now)`).
 - Bump `@devpad/api` whenever devpad's timeline wire schema changes: the client Zod-parses it, so a mismatch shows as an empty timeline.
