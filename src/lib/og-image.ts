@@ -16,8 +16,10 @@ const COLOR = {
 const FONT_HOST = "https://fonts.gstatic.com/s/inter/v20/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVu";
 const FONTS = [[400, "LyfMZg"] as const, [700, "FuYMZg"] as const];
 
-// The header's mark: a ring with a crescent filled inside its left edge.
-const MARK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="${COLOR.fg}" fill-rule="evenodd" transform="rotate(40 12 12)" d="M12 0A12 12 0 1 1 12 24A12 12 0 1 1 12 0ZM14.76 3.43A9 9 0 0 1 14.76 20.57A9 9 0 0 1 14.76 3.43Z"/></svg>`;
+// public/favicon.png reduced to its art, 22x32 cells, doubled so every cell stays square.
+/** The image beside the name on every card, as a data URI. */
+const MARK =
+	"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAABACAYAAABhspUgAAAACXBIWXMAAAPoAAAD6AG1e1JrAAACKklEQVRo3u2aMUsDMRTH810cXQrF3VmnOkk3EVycSmdHEVRcXFwcO/YDuHTyM9xaxLXf4QzR/8E98/p/OU9oci38IGkuya/Nu7z0qKvr2vWBf9UpdJ4nW+HPt4dOQMCXA3W1MNGIVwtnYnDCmigV36y/SRUfjHBfosnigxM2izJ+xJtxN2sXpXhhtn2dTSaB6XQamM1mAWt77yGxc8Krp/OtYEBfDqA+Ho1aYIkhCFg7xvNlFyN/YcOrdXiRoSHFG0Fje3JIZCfMUiPbzlCXyATxq30wwi9XR1vBgL4ceDw9DLDEoIknHzezF/aTbwUDQhTinVPyXpiIp4aGZDUfB5aXBwGM68suRv7Cxyd3UayhYQ0VKYp6k/rnYxejXGHAtjfUAYRkXYr2HhLZCt/cvreQx82/it4/Vy4G5itPOPXhniauwcYrVxgdfLmF79Ti4noZYD9O5XES178uPgJeKgquK0dYikIIaMKoW0NHjqMJS/F8hTVR1LF0EvZBtHYNTTjyhWQqLEVRR0cpIsW169iSW6/PX5htY3LJmTDrrwnLEKExnJ2wdjOkhoQ28V5YimsiqcLs/eEIWyfUEohVTAsVrV85wl1DgqVadt3whNl2xEKCpeDhCrODuiZsFWLbV/nC1kQAYe2DWbc1601bnjBbMk1Yu+nY4Yf9VCpHWG5r2s2Suq1ZQ0f7gvIV1h6kaClaG5AJWds1UfrkZ+eFu/7p87+h/27ddeEvylTuVAJB+WAAAAAASUVORK5CYII=";
 
 export type OgElement = {
 	type: string;
@@ -41,8 +43,7 @@ const title_size = (title: string): number => {
 };
 
 function header(): OgElement {
-	const src = `data:image/svg+xml;base64,${btoa(MARK)}`;
-	const mark: OgElement = { type: "img", props: { src, width: 32, height: 32 } };
+	const mark: OgElement = { type: "img", props: { src: MARK, width: 44, height: 64 } };
 	const name = box({ fontSize: 32, fontWeight: 700, letterSpacing: "-0.055em" }, "forbit");
 	const rule = `1px solid ${COLOR.rule}`;
 	return box({ justifyContent: "space-between", alignItems: "center", paddingBottom: 28, borderBottom: rule }, [
@@ -77,8 +78,8 @@ export function og_card({ title, kicker, description }: Card): OgElement {
 }
 
 export const default_card: Card = {
-	title: "software engineer in Brisbane.",
-	description: "i build developer tools, games & websites.",
+	title: "software engineer, brisbane.",
+	description: "aspiring artist & writer",
 };
 
 export const project_card = (project: Pick<Project, "name" | "description">): Card => ({

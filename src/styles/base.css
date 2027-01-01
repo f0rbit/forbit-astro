@@ -131,19 +131,14 @@
 	.mark {
 		display: inline-flex;
 		align-items: center;
-		gap: var(--space-ms);
+		gap: var(--space-sm);
 		letter-spacing: -0.055em;
 		font-size: var(--text-xl);
 		font-weight: var(--font-semibold);
 	}
-	.mark::before {
-		content: "";
-		width: 1em;
-		height: 1em;
-		border: 2px solid;
-		box-shadow: inset 0.23em 0;
-		border-radius: 50%;
-		transform: rotate(40deg);
+	/* The art has about 4px of empty space on each side at this size. */
+	.mark img {
+		margin-inline: calc(-1 * var(--space-xs));
 	}
 	.mast .mark:hover {
 		text-decoration: none;
