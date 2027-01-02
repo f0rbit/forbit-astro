@@ -23,10 +23,9 @@ interface ImportMetaEnv {
 	readonly BUILD_ID: string;
 }
 
-// Pulse analytics config, injected SSR-side by Page.astro before the side-effect
-// import of src/lib/pulse.ts (shape owned by that module's PulseConfig export).
+// Set by Page.astro for src/lib/pulse.ts.
 interface Window {
-	__PULSE_CONFIG__?: import("./lib/pulse").PulseConfig;
+	__PULSE_CONFIG__?: import("@f0rbit/pulse-client/page").PageOptions;
 }
 
 interface ImportMeta {

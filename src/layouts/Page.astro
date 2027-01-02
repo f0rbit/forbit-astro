@@ -2,7 +2,7 @@
 import "../styles/base.css";
 import Footer from "../components/Footer.astro";
 import Header from "../components/Header.astro";
-import type { PulseConfig } from "../lib/pulse";
+import { page_config } from "../lib/pulse";
 import { BUILD_SHA } from "../lib/build-sha";
 import {
 	PUBLIC_PULSE_INGEST_URL,
@@ -22,15 +22,6 @@ interface Props {
 	interior?: boolean;
 }
 
-const pulse_config: PulseConfig = {
-	endpoint: PUBLIC_PULSE_INGEST_URL,
-	project_id: PUBLIC_PULSE_PROJECT_ID,
-	ingest_key: PUBLIC_PULSE_INGEST_KEY,
-	release: BUILD_SHA,
-};
-const pulse_ready = Boolean(pulse_config.endpoint && pulse_config.project_id && pulse_config.ingest_key);
-const pulse_ready_config = pulse_ready ? pulse_config : null;
-
 const {
 	title: page_title,
 	description,
@@ -43,6 +34,15 @@ const {
 	interior = false,
 } = Astro.props;
 const title = page_title === "forbit" ? page_title : `${page_title} · forbit`;
+const pulse = page_config(
+	{
+		endpoint: PUBLIC_PULSE_INGEST_URL,
+		project_id: PUBLIC_PULSE_PROJECT_ID,
+		ingest_key: PUBLIC_PULSE_INGEST_KEY,
+		release: BUILD_SHA,
+	},
+	{ url: Astro.url, site: Astro.site, noindex },
+);
 ---
 
 <!doctype html>
@@ -81,12 +81,20 @@ const title = page_title === "forbit" ? page_title : `${page_title} · forbit`;
 		<!-- JSON-LD Structured Data -->
 		{jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
 
-		<script is:inline define:vars={{ pulse_ready_config }}>
-			if (pulse_ready_config) window.__PULSE_CONFIG__ = pulse_ready_config;
-		</script>
-		<script>
-			import "../lib/pulse";
-		</script>
+		{
+			pulse && (
+				<script is:inline define:vars={{ pulse }}>
+					window.__PULSE_CONFIG__ = pulse;
+				</script>
+			)
+		}
+		{
+			pulse && (
+				<script>
+					import "../lib/pulse";
+				</script>
+			)
+		}
 	</head>
 	<body class="shell">
 		<Header />
