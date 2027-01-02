@@ -38,7 +38,7 @@ const pulse = page_config(
 	{
 		endpoint: PUBLIC_PULSE_INGEST_URL,
 		project_id: PUBLIC_PULSE_PROJECT_ID,
-		ingest_key: PUBLIC_PULSE_INGEST_KEY,
+		ingest_key: PUBLIC_PULSE_INGEST_KEY ?? "",
 		release: BUILD_SHA,
 	},
 	{ url: Astro.url, site: Astro.site, noindex },

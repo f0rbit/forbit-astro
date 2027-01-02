@@ -63,7 +63,7 @@ It can be pushed before the post is published (unused until that slug is live) o
 
 ## Pulse analytics
 
-- `PUBLIC_PULSE_*` flows `wrangler.jsonc` vars → `astro.config.mjs` env schema (public-safe `pk_*` defaults) → `Page.astro` → `window.__PULSE_CONFIG__` → `src/lib/pulse.ts`. Not `import.meta.env.PUBLIC_*`: Vite replaces that at build time, so runtime vars never arrive.
+- `PUBLIC_PULSE_*` flows `wrangler.jsonc` vars → `astro.config.mjs` env schema (no default for the `pk_*` key: it lives only in `wrangler.jsonc`) → `Page.astro` → `window.__PULSE_CONFIG__` → `src/lib/pulse.ts`. Not `import.meta.env.PUBLIC_*`: Vite replaces that at build time, so runtime vars never arrive.
 - It runs only on the `site` host and never on `noindex` pages (`page_config`); elsewhere neither script is emitted.
 - The `define:vars` config script must come before the `import "../lib/pulse"` script, both direct children of `<head>`. Astro emits the processed script in place as a deferred `type="module"` (inlined, so it counts as HTML in the budgets), so config is set first. Don't merge them.
 - Visiting any measured page with `#pulse-ignore` stops counting in that browser; `#pulse-count` resumes. Do Not Track and Global Privacy Control are respected.

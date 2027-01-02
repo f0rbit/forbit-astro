@@ -42,7 +42,8 @@ export default defineConfig({
 				default: "public-timeline",
 			}),
 			// Pulse analytics config — pk_* ingest keys are write-only and public-safe by
-			// design. Defaults mirror wrangler.jsonc vars so local `astro dev` works as-is.
+			// design. The key has no default: it comes only from wrangler.jsonc vars, and
+			// without it nothing is measured.
 			PUBLIC_PULSE_INGEST_URL: envField.string({
 				context: "server",
 				access: "secret",
@@ -56,7 +57,7 @@ export default defineConfig({
 			PUBLIC_PULSE_INGEST_KEY: envField.string({
 				context: "server",
 				access: "secret",
-				default: "pk_project9_1ea7bfc70ccc38ddfc6da2bf",
+				optional: true,
 			}),
 		},
 	},
