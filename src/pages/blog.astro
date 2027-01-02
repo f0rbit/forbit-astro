@@ -1,35 +1,34 @@
 ---
 import Page from "../layouts/Page.astro";
-import PromptLine from "../components/PromptLine.astro";
-import BlogCard from "../components/blog/BlogCard.astro";
-import { get_blog_posts, type AppLocals } from "../utils";
-import { BLOG_GROUP } from "../types";
-import { Rss, BookOpen, ExternalLink } from "lucide-astro";
+import Entry from "../components/Entry.astro";
+import Notice from "../components/Notice.astro";
+import { SERIES } from "../assets/series";
+import { cache_control } from "../lib/http";
+import { read_minutes } from "../lib/markdown";
+import { NOTICES } from "../lib/notices";
+import { BLOG_GROUP, type Post } from "../types";
+import { load_posts, load_projects, type AppLocals } from "../utils";
 
-const posts = await get_blog_posts(Astro.locals as AppLocals);
+const locals = Astro.locals as AppLocals;
+const [loaded, projects] = await Promise.all([load_posts(locals), load_projects(locals)]);
+const posts = loaded.ok ? loaded.value.value : [];
+// Nothing to show while a source is down is a failure, not an empty archive.
+const failed = !loaded.ok || (!loaded.value.complete && posts.length === 0);
+if (failed) Astro.response.status = 503;
+const partial = (loaded.ok && !loaded.value.complete) || !projects.ok;
+Astro.response.headers.set("Cache-Control", cache_control(300, { failed, partial }));
 
-const tag_counts = new Map<string, number>();
-for (const post of posts) {
-	for (const tag of post.tag_list) {
-		tag_counts.set(tag, (tag_counts.get(tag) ?? 0) + 1);
-	}
-}
-const popular_tags = [...tag_counts.entries()]
-	.toSorted((a, b) => b[1] - a[1])
-	.slice(0, 8)
-	.map(([tag]) => tag);
+const years = posts.reduce((map, post) => {
+	const year = new Date(post.published_at).getUTCFullYear();
+	return map.set(year, [...(map.get(year) ?? []), post]);
+}, new Map<number, Post[]>());
 
-const personal_count = posts.filter((post) => post.group === BLOG_GROUP.DEV).length;
-const devto_count = posts.filter((post) => post.group === BLOG_GROUP.DEVTO).length;
-
-export const prerender = false;
-
-// No per-visitor state on this route — safe for the edge to cache briefly. An empty
-// list usually means an upstream failed, so it is not stored.
-Astro.response.headers.set(
-	"Cache-Control",
-	posts.length > 0 ? "public, s-maxage=300, stale-while-revalidate=86400" : "no-store",
-);
+// A series links to its project page, so only a public project gets the link.
+const series = SERIES.flatMap(({ name, project, slugs }) => {
+	const parts = posts.filter((post) => post.group === BLOG_GROUP.DEV && slugs.includes(post.slug)).length;
+	const public_project = projects.ok && projects.value.value.some((p) => p.project_id === project);
+	return parts > 0 && public_project ? [{ href: `/projects/${project}#series`, label: `${name} · ${parts} parts` }] : [];
+});
 ---
 
 <Page
@@ -38,119 +37,57 @@ Astro.response.headers.set(
 	keywords={["blog", "devblog", "programming blog"]}
 	canonical="https://forbit.dev/blog"
 	ogImage="https://forbit.dev/og/default.png"
+	noindex={failed}
 >
-	<div class="blog-header row row-between">
-		<div>
-			<PromptLine cmd="ls -lt --posts" />
-			<h1>Writing</h1>
-		</div>
-		<span class="row row-sm rss-chip font-mono text-sm">
-			<Rss size={14} />
-			rss
-		</span>
-	</div>
-
-	<div class="blog-layout">
-		<div class="blog-row-list">
-			{posts.map((post) => <BlogCard post={post} />)}
-		</div>
-
-		<div class="blog-sidebar stack">
-			<div>
-				<p class="sidebar-heading font-mono text-sm text-subtle"># popular_tags</p>
-				<div class="row row-sm tag-chips">
-					{popular_tags.map((tag) => <span class="tag-chip font-mono text-xs">{tag}</span>)}
-				</div>
-			</div>
-			<div>
-				<p class="sidebar-heading font-mono text-sm text-subtle"># sources</p>
-				<div class="stack stack-sm sources-list font-mono text-sm">
-					<div class="row row-between">
-						<span class="row row-sm source-personal">
-							<BookOpen size={14} />
-							personal
-						</span>
-						<span class="text-subtle">{personal_count}</span>
-					</div>
-					<div class="row row-between">
-						<span class="row row-sm source-devto">
-							<ExternalLink size={14} />
-							dev.to
-						</span>
-						<span class="text-subtle">{devto_count}</span>
-					</div>
-				</div>
-			</div>
-			<div class="subscribe-box">
-				<p class="subscribe-heading font-mono text-sm">$ subscribe</p>
-				<p class="subscribe-body text-sm text-muted">
-					Aggregated feed from the personal blog server &amp; dev.to. Grab the RSS.
-				</p>
-			</div>
-		</div>
-	</div>
+	<header class="page-top spread">
+		<h1 class="display">writing</h1>
+		<nav class="cluster" aria-label="Writing links">
+			{series.map(({ href, label }) => <a href={href}>{label}</a>)}
+			<a class="feed" href="/rss.xml" type="application/rss+xml">RSS feed</a>
+		</nav>
+	</header>
+	{failed && <Notice {...NOTICES.posts} />}
+	{!failed && posts.length === 0 && <Notice {...NOTICES.posts_empty} />}
+	{
+		[...years].map(([year, list]) => (
+			<section class="archive">
+				<header class="chapter">
+					<h2>{year}</h2>
+					<small>
+						{list.length} {list.length === 1 ? "post" : "posts"}
+					</small>
+				</header>
+				{list.map((post) => (
+					<Entry
+						href={`/blog/${post.group}/${post.slug}`}
+						date={post.published_at}
+						short
+						subject={post.title}
+						meta={`${read_minutes(post.content).toString()} min`}
+					/>
+				))}
+			</section>
+		))
+	}
 </Page>
 
 <style>
-	.blog-header {
-		align-items: flex-end;
-		margin-bottom: var(--space-lg);
+	.feed {
+		color: var(--accent);
 	}
-	.rss-chip {
-		color: var(--term-gray-72);
-		border: 1px solid var(--term-gray-72);
-		border-radius: var(--radius);
-		padding: 0.35rem 0.7rem;
+	.archive {
+		margin-top: var(--space-xl);
 	}
-
-	.blog-layout {
-		display: grid;
-		grid-template-columns: 1fr;
-		gap: var(--space-lg);
-		align-items: start;
+	.archive h2 {
+		font-size: var(--text-lg);
+		font-weight: 500;
 	}
-	.blog-row-list {
-		display: flex;
-		flex-direction: column;
-		border-bottom: 1px solid var(--term-border-inner);
+	.archive :global(.entry) {
+		grid-template-columns: 5rem minmax(0, 1fr) auto;
 	}
-
-	.blog-sidebar {
-		gap: var(--space-lg);
-	}
-	.sidebar-heading {
-		margin-bottom: var(--space-sm);
-	}
-	.tag-chips {
-		flex-wrap: wrap;
-	}
-	.tag-chip {
-		color: var(--fg-muted);
-		border: 1px solid var(--term-border-inner);
-		border-radius: var(--radius);
-		padding: 0.2rem 0.5rem;
-	}
-	.source-personal {
-		color: var(--term-link);
-	}
-	.source-devto {
-		color: var(--term-gray-72);
-	}
-	.subscribe-box {
-		border: 1px solid var(--term-border-inner);
-		border-radius: var(--radius);
-		padding: var(--space-md);
-		background: var(--term-titlebar);
-	}
-	.subscribe-heading {
-		color: var(--fg);
-		font-weight: 600;
-		margin-bottom: var(--space-sm);
-	}
-
-	@media (min-width: 1024px) {
-		.blog-layout {
-			grid-template-columns: minmax(0, 1fr) 260px;
+	@media (max-width: 768px) {
+		.archive :global(.entry) {
+			grid-template-columns: minmax(0, 1fr) auto;
 		}
 	}
 </style>

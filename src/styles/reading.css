@@ -1,0 +1,64 @@
+/* Posts and project pages. Declares the layer order itself, so it may load before base.css. */
+@layer reset, tokens, components, utilities, site;
+
+@import "@f0rbit/ui/styles/prose";
+
+@layer site {
+	/* reading: posts and project READMEs */
+	.centered {
+		max-width: 64ch;
+		margin-inline: auto;
+		font: var(--text-base) / 1.6 var(--book);
+	}
+	.centered .intro {
+		margin-bottom: var(--space-xl);
+	}
+	.centered .endnote {
+		font-family: var(--font);
+	}
+	/* Only what differs from the library's prose sheet. */
+	.prose {
+		--prose-font: var(--book);
+		--prose-measure: 64ch;
+		line-height: 1.6;
+	}
+	.prose a {
+		color: var(--fg);
+	}
+	.prose :is(h2, h3) {
+		font-family: var(--font);
+		font-weight: 500;
+		letter-spacing: -0.03em;
+	}
+	.prose pre {
+		line-height: 1.55;
+	}
+	.prose :is(pre, code) {
+		font-size: var(--text-sm);
+	}
+	.prose table {
+		font-family: var(--font);
+		line-height: 1.5;
+	}
+	.prose table :is(th, td) {
+		min-width: 12ch;
+		white-space: nowrap;
+	}
+	.prose table caption {
+		text-align: left;
+		color: var(--fg-subtle);
+		padding-bottom: var(--space-ms);
+	}
+
+	.endnote {
+		margin-top: var(--space-xl);
+		border-top: var(--rule);
+		padding-top: var(--space-ml);
+		font-size: var(--text-xs);
+	}
+	.endnote a {
+		display: block;
+		margin-top: var(--space-xs);
+		text-decoration: underline;
+	}
+}

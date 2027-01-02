@@ -3,14 +3,15 @@
 
 // `worker-configuration.d.ts` is generated with `wrangler types --include-runtime=false`, so the
 // Workers runtime globals it would otherwise emit (including a global `interface ImageMetadata`
-// that collides with astro's own global `ImageMetadata`) are not in the program. `Fetcher` is the
-// only runtime type the generated env interface actually references, so pull just that one in via
-// a scoped import instead of the whole global block. See AGENTS.md for the full note.
+// that collides with astro's own global `ImageMetadata`) are not in the program. `Fetcher` (generated
+// env interface) and `ExecutionContext` (adapter's `Runtime`) are the only runtime types referenced,
+// so pull just those in via scoped imports instead of the whole global block. See AGENTS.md.
 type Fetcher = import("@cloudflare/workers-types").Fetcher;
+type ExecutionContext = import("@cloudflare/workers-types").ExecutionContext;
 
 declare namespace App {
 	interface Locals {
-		runtime: import("@astrojs/cloudflare").Runtime<Env>["runtime"];
+		cfContext: import("@astrojs/cloudflare").Runtime["cfContext"];
 		providers: import("./providers/types").AppProviders;
 		cache: Cache | undefined;
 		ctx: import("./lib/cache").CacheCtx;

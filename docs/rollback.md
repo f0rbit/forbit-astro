@@ -1,54 +1,30 @@
 # Rollback
 
-## Scenarios and runbooks
+## Before a release
 
-### A. Bad code shipped to prod (last 24h)
+Note the live version id:
 
-- Cloudflare Worker rollback: `bunx wrangler rollback`.
-- Or via dashboard: Worker -> Deployments -> previous version -> Promote.
-- Atomic: zero downtime, takes ~5s.
+```sh
+bunx wrangler deployments list --name forbit-astro
+```
 
-### B. Workers infrastructure failure during cutover window
+## Bad code in production
 
-- Worst-case fallback: switch DNS for `forbit.dev` back to the VPS A record.
-- Pre-cutover, drop the DNS TTL to 60s the day before so this is fast.
-- VPS sunset: keep the VPS running for 7 days post-cutover. After 7 days
-  with clean error logs, stop the service. After 30 days, decommission.
+1. Roll the Worker back:
 
-### C. VPS already broken / cutover already passed (>7 days)
+   ```sh
+   bunx wrangler rollback <version-id> --name forbit-astro
+   ```
 
-- VPS is not a viable rollback after sunset.
-- Use Workers rollback (Scenario A) for any forward issues.
-- For data layer issues (DevPad / Dev.to API failures), the cache wrapper's
-  stale-while-revalidate keeps stale content served -- no rollback needed.
+   Or use the dashboard: Worker -> Deployments -> the previous version -> roll back.
 
-## Pre-cutover checklist
+2. Revert the bad commit on `main`. Until then, the next push or publish hook rebuilds `main` and ships it again.
+3. `BASE_URL=https://forbit.dev bun run smoke`. An older version may fail checks added after it.
 
-- [ ] `bun run check` green on `main`
-- [ ] `bun run build` green on `main`
-- [ ] First Workers Builds deploy verified at `*.workers.dev` URL
-- [ ] Custom domain bound, certificate provisioned
-- [ ] `bun run smoke` passes against the assigned Worker URL
-- [ ] DNS TTL dropped to 60s 24h before cutover
-- [ ] VPS deploy paused (the GitHub Action that SSH-deployed has been deleted
-      in the Phase 4 commit, so no auto-deploy will fire on push)
+## Upstream outage
 
-## Cutover step
+No rollback needed. When DevPad or dev.to fails, the cache serves the last good copy for up to 24 hours. A page with no copy says it couldn't load and answers 503 (home stays 200).
 
-Switch the `forbit.dev` A record (or CNAME) from the VPS IP to the
-Cloudflare-managed record (auto-created when the custom domain was added).
-TTL window: 60s. Verify `/` and `/og/default.png` from a few networks.
+## Logs
 
-## Post-cutover monitoring (T+0 -> T+7d)
-
-- Cloudflare Analytics -> Workers -> `forbit-astro`: watch error rate and p95
-  latency.
-- Live logs: `bunx wrangler tail` if needed.
-- Sentry-equivalent: not currently wired up.
-- DevPad: confirm publish webhook fires successfully on the next blog post
-  (Settings -> Builds -> Deploy Hooks -> Recent runs).
-
-## VPS sunset
-
-- T+7d: stop the Astro service on the VPS (do not decommission).
-- T+30d: decommission the VPS.
+`bunx wrangler tail forbit-astro`, or the Worker's observability tab.

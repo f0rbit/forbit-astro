@@ -1,0 +1,25 @@
+---
+const LINKS = [
+	{ label: "writing", href: "/blog" },
+	{ label: "projects", href: "/projects" },
+	{ label: "timeline", href: "/timeline" },
+	{ label: "about", href: "/about" },
+];
+
+const path = Astro.url.pathname.replace(/(?<=.)\/$/, "");
+const current = (href: string) => {
+	if (path === href) return "page";
+	return path.startsWith(`${href}/`) ? "true" : undefined;
+};
+---
+
+<header class="mast">
+	<a class="mark" href="/"><img src="/favicon.png" alt="" width="24" height="24" />forbit</a>
+	<nav aria-label="Main">
+		{LINKS.map(({ label, href }) => (
+			<a href={href} aria-current={current(href)}>
+				{label}
+			</a>
+		))}
+	</nav>
+</header>

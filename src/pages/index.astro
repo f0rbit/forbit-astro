@@ -1,267 +1,209 @@
 ---
-import Home from "../layouts/Home.astro";
-import PromptLine from "../components/PromptLine.astro";
-import Experience from "../components/about/Experience.astro";
-import Timeline from "../components/activity/Timeline.astro";
-import ProjectList from "../components/projects/ProjectList.astro";
-import RecentBlogs from "../components/blog/RecentBlogs.astro";
-import HeroRole from "../components/HeroRole.tsx";
-import { MapPin, Briefcase, CircleDot } from "lucide-astro";
+import Page from "../layouts/Page.astro";
+import Entry from "../components/Entry.astro";
+import Notice from "../components/Notice.astro";
+import PostArt from "../components/PostArt.astro";
+import { now } from "../assets/now";
+import { latest_by_repo, repo_name, utc_day } from "../lib/activity";
+import { cache_control } from "../lib/http";
+import { website_json_ld } from "../lib/json-ld";
+import { read_minutes } from "../lib/markdown";
+import { NOTICES } from "../lib/notices";
+import { visible_now } from "../lib/now";
+import { format_date, plural } from "../lib/time";
+import { load_activity, load_posts, load_projects, type AppLocals } from "../utils";
 
-export const prerender = false;
+const locals = Astro.locals as AppLocals;
+const now_ms = Date.now();
+const [loaded_posts, loaded_projects, loaded_activity] = await Promise.all([
+	load_posts(locals),
+	load_projects(locals),
+	load_activity(locals, now_ms),
+]);
+
+const posts = loaded_posts.ok ? loaded_posts.value.value : [];
+const projects = loaded_projects.ok ? loaded_projects.value.value : [];
+const activity = loaded_activity.ok ? loaded_activity.value.value : [];
+const posts_failed = !loaded_posts.ok || (!loaded_posts.value.complete && posts.length === 0);
+const [lead, ...older] = posts;
+const lead_href = lead ? `/blog/${lead.group}/${lead.slug}` : "";
+
+const partial = [loaded_posts, loaded_projects, loaded_activity].some(
+	(loaded) => !loaded.ok || !loaded.value.complete,
+);
+Astro.response.headers.set("Cache-Control", cache_control(300, { partial }));
+
+const building = latest_by_repo(activity, utc_day(now_ms))
+	.flatMap(({ repo, date, week }) => {
+		const project = projects.find((found) => found.repo_url && repo_name(found.repo_url) === repo);
+		if (!project) return [];
+		const count = plural(week.commits, "commit");
+		return [{ project, repo, date, summary: week.headline?.text ?? count }];
+	})
+	.slice(0, 3);
+const line = visible_now(now, utc_day(now_ms));
 ---
 
-<Home>
-	<main class="home-sections">
-		<header class="hero stack">
-			<PromptLine path="~" cmd="whoami" />
-			<h1 class="hero-name">Tom Materne <span class="text-muted">/ forbit</span></h1>
-			<p class="hero-tagline">
-				Software engineer. I build <span class="accent-blue">developer tools</span>, <span class="accent-green"
-					>games</span
-				> & <span class="accent-purple">the web</span>.
-			</p>
-			<p class="hero-role text-muted text-sm font-mono">
-				$ cat role.txt &#8594;{" "}
-				<span class="hero-role-word">
-					{/* above-fold hero animation — always in the initial viewport, so
-					client:idle hydrates as soon as the main thread is free instead of
-					paying for an IntersectionObserver that would fire immediately anyway.
-					HeroRole guards the third-party Typewriter with a
-					prefers-reduced-motion check and falls back to a static word. */}
-					<HeroRole
-						client:idle
-						words={[
-							"computer science student",
-							"software developer",
-							"open source contributor",
-							"programming enthusiast",
-						]}
+<Page
+	title="forbit"
+	description="software engineer, brisbane. aspiring artist & writer"
+	canonical="https://forbit.dev"
+	ogImage="https://forbit.dev/og/default.png"
+	jsonLd={website_json_ld()}
+>
+	<p class="tagline">software engineer, brisbane. aspiring artist &amp; writer</p>
+	{
+		lead ? (
+			<article class="lead">
+				<p class="meta">
+					<time datetime={lead.published_at}>{format_date(lead.published_at)}</time> &nbsp; / &nbsp;{" "}
+					{read_minutes(lead.content)} min
+				</p>
+				<h1>
+					<a href={lead_href}>{lead.title}</a>
+				</h1>
+				{lead.description && <p class="opening">{lead.description}</p>}
+				<a class="read" href={lead_href}>
+					read the post <span>→</span>
+				</a>
+				<PostArt slug={lead.slug} />
+			</article>
+		) : (
+			<h1 class="sr-only">forbit</h1>
+		)
+	}
+	{
+		older.length > 0 && (
+			<section>
+				<header class="chapter">
+					<h2>more writing</h2>
+					<a href="/blog">all {posts.length} posts →</a>
+				</header>
+				{older.slice(0, 4).map((post) => (
+					<Entry
+						href={`/blog/${post.group}/${post.slug}`}
+						date={post.published_at}
+						subject={post.title}
+						meta={`${read_minutes(post.content).toString()} min`}
 					/>
+				))}
+			</section>
+		)
+	}
+	{!loaded_projects.ok && <Notice {...NOTICES.projects} />}
+	{
+		building.length > 0 && (
+			<section class="block work">
+				<header class="chapter">
+					<h2>what i’m building</h2>
+					<a href="/projects">all projects →</a>
+				</header>
+				{building.map(({ project, repo, date, summary }) => (
+					<a class="entry" href={`/projects/${project.project_id}`} data-testid="activity-event" data-repo={repo}>
+						<b>{project.name}</b>
+						<span class="subject">{summary}</span>
+						<span class="meta">{format_date(date).slice(0, 6)}</span>
+					</a>
+				))}
+			</section>
+		)
+	}
+	{posts_failed && <Notice {...NOTICES.posts} href="/projects" link="browse projects →" />}
+	{!posts_failed && !lead && <Notice {...NOTICES.posts_empty} />}
+	{
+		line && (
+			<p class="now">
+				<span class="meta">
+					now &nbsp; / &nbsp; <time datetime={line.date}>{format_date(line.date)}</time>
 				</span>
-				<span class="cursor" aria-hidden="true"></span>
+				<span>{line.text}</span>
 			</p>
-			<div class="hero-chips row row-sm">
-				<span class="chip"><MapPin size={14} />Brisbane, AU</span>
-				<span class="chip"><Briefcase size={14} />SDE @ Amazon</span>
-				<span class="chip chip--accent"><CircleDot size={14} />available for chat</span>
-			</div>
-		</header>
-
-		<section id="projects" class="stack">
-			<PromptLine path="~/projects" cmd="ls --featured" />
-			<div class="featured-list">
-				<ProjectList select={["devpad", "gm-server", "runbook", "dungeon-generator"]} />
-			</div>
-		</section>
-
-		<div class="recent-columns">
-			<section id="recent-activity" class="stack">
-				<PromptLine path="~" cmd="git log --oneline" />
-				<Timeline limit={10} group_commits={false} />
-			</section>
-			<section id="experience" class="stack">
-				<PromptLine path="~" cmd="cat experience.log" />
-				<Experience types={["professional"]} sort={"reverse_position"} mode={"left"} />
-			</section>
-		</div>
-
-		<section id="recent-blogs" class="stack">
-			<PromptLine path="~/blog" cmd="ls -lt --posts | head -3" />
-			<RecentBlogs />
-		</section>
-	</main>
-</Home>
+		)
+	}
+</Page>
 
 <style>
-	.home-sections {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-xl);
-		padding-block: var(--space-lg);
-	}
-
-	.hero-name {
-		font-size: var(--text-4xl);
-		font-weight: 700;
-		letter-spacing: -0.02em;
-		margin: 0;
-	}
-
-	.hero-tagline {
-		font-size: var(--text-lg);
-		color: var(--fg-muted);
-		margin: 0;
-	}
-
-	.hero-role {
-		margin: 0;
-	}
-
-	.hero-role-word {
-		color: var(--fg);
-	}
-
-	.accent-blue {
-		color: var(--term-link);
-	}
-	.accent-green {
-		color: var(--term-prompt-user);
-	}
-	.accent-purple {
-		color: var(--term-keyword);
-	}
-
-	.hero-chips {
-		margin-top: var(--space-xs);
-		flex-wrap: wrap;
-	}
-
-	.chip {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.4em;
-		font-size: var(--text-sm);
-		font-family: var(--font-mono);
-		border: 1px solid var(--term-border-inner);
-		border-radius: var(--radius);
-		padding: 0.35em 0.7em;
-		color: var(--fg-muted);
-	}
-
-	.chip--accent {
-		border-color: var(--term-link);
-		color: var(--term-link);
-	}
-
-	.featured-list {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-sm);
-	}
-
-	.recent-columns {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: var(--space-lg);
-	}
-
-	.recent-columns > section {
-		min-width: 0;
-	}
-
-	/*
-	 * Home-only: unify the two `.recent-columns` rails (`git log --oneline`
-	 * vs `cat experience.log`) into one visual system — same dot size/color,
-	 * same meta-line size/color/placement, same headline size/weight/color,
-	 * same secondary-text size, same vertical rhythm, same rail offset.
-	 * Timeline/CommitList and Experience/ExperienceCard are shared with
-	 * /timeline and /about (where their original, fuller scale is correct),
-	 * so every rule below is scoped under .recent-columns rather than
-	 * changed on the components themselves. See AGENTS.md for the full spec.
-	 */
-
-	/* dot: 10px solid, single shared color, no ring, same 20px rail offset */
-	.recent-columns :global(.activity-dot) {
-		width: 10px;
-		height: 10px;
-		left: calc(-1.25rem - 5px);
-		top: 0.35rem;
-		border: none;
-		background: var(--term-gray-58);
-	}
-
-	.recent-columns :global(.experience-indicator) {
-		width: 2.5rem;
-	}
-
-	.recent-columns :global(.experience-row) {
-		gap: 0;
-	}
-
-	.recent-columns :global(.experience-dot) {
-		width: 10px;
-		height: 10px;
-		background: var(--term-gray-58);
-	}
-
-	/* meta line: date/time onto its own line, top of entry, same size/color */
-	.recent-columns :global(.activity-content) {
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 0.15rem;
-	}
-
-	.recent-columns :global(.activity-time),
-	.recent-columns :global(.experience-label) {
+	.tagline {
+		margin-top: var(--space-ml);
 		font-size: var(--text-xs);
 		color: var(--fg-subtle);
 	}
-
-	.recent-columns :global(.experience-label) {
-		margin-bottom: 0;
+	/* The newest post leads the page. */
+	.lead {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-lg);
+		padding-block: var(--space-xl) var(--air);
 	}
-
-	/* headline: same size/weight/color in both columns */
-	.recent-columns :global(.activity-title),
-	.recent-columns :global(.experience-title h3) {
-		font-size: var(--text-sm);
-		font-weight: 600;
-		color: var(--fg);
+	.lead h1 {
+		font: 500 clamp(var(--text-3xl), 5.4vw, calc(2 * var(--text-3xl))) / 1.04 var(--font);
+		letter-spacing: -0.048em;
+		text-wrap: balance;
 	}
-
-	.recent-columns :global(.experience-company) {
-		font-size: var(--text-xs);
+	.lead h1 a:hover {
+		color: var(--fg-muted);
+		text-decoration: none;
 	}
-
-	/* secondary/body text: same size, muted, in both columns */
-	.recent-columns :global(.activity-commit),
-	.recent-columns :global(.commit-entry) {
-		font-size: var(--text-xs);
+	.lead .opening {
+		max-width: 46ch;
+		font-size: var(--text-lg);
+		text-wrap: balance;
 	}
-
-	.recent-columns :global(.experience-content .text-muted) {
-		font-size: var(--text-xs);
+	.lead .read {
+		justify-self: start;
 	}
-
-	.recent-columns :global(.clamp-toggle) {
-		font-size: var(--text-xs);
-		color: var(--term-gray-72);
+	.now {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-md);
+		align-items: baseline;
+		margin-top: var(--air);
+		color: var(--fg-muted);
 	}
-
-	/* vertical rhythm: identical gap between entries in both columns */
-	.recent-columns :global(.activity-event) {
-		margin-bottom: var(--space-md);
+	.now .meta {
+		color: var(--accent);
 	}
-
-	.recent-columns :global(.experience-content) {
-		padding-bottom: var(--space-md);
-	}
-
-	/* font-mono: Timeline is already mono; Experience needs it explicitly on home */
-	.recent-columns :global(.experience-timeline),
-	.recent-columns :global(.experience-legend) {
-		font-family: var(--font-mono);
-	}
-
-	@media (min-width: 1024px) {
-		.recent-columns {
-			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	@media (max-width: 768px) {
+		.lead {
+			gap: var(--space-ml);
+			padding-top: var(--space-lg);
+		}
+		.lead h1 {
+			max-width: 13ch;
+			font-size: clamp(var(--text-3xl), 9vw, calc(1.25 * var(--text-4xl)));
+		}
+		.lead .opening {
+			font-size: var(--text-xl);
 		}
 	}
-
-	@media (max-width: 640px) {
-		.home-sections {
-			gap: var(--space-lg);
-			padding-block: var(--space-md);
+	@media (max-width: 359px) {
+		.lead h1 {
+			letter-spacing: -0.046em;
 		}
-
-		.hero-name {
-			font-size: var(--text-3xl);
+	}
+	/* The newest post's drawing, when it has one. */
+	:global(.lead:has(> .plate)) {
+		grid-template-columns: minmax(0, 1fr) min(40%, 21.25rem);
+		column-gap: var(--space-xl);
+	}
+	:global(.lead > .plate) {
+		grid-area: 1 / 2 / 5 / 3;
+		align-self: center;
+	}
+	:global(.lead:not(:has(.opening)) > .plate) {
+		grid-row-end: 4;
+	}
+	@media (max-width: 768px) {
+		:global(.lead:has(> .plate)) {
+			grid-template-columns: minmax(0, 1fr) clamp(5.625rem, 28vw, 12rem);
+			column-gap: var(--space-ml);
 		}
-
-		.hero-tagline {
-			font-size: var(--text-base);
+		:global(.lead > .plate),
+		:global(.lead:not(:has(.opening)) > .plate) {
+			grid-row: 1 / 3;
+		}
+		:global(.lead:has(> .plate) > :is(.opening, .read)) {
+			grid-column: 1 / -1;
 		}
 	}
 </style>

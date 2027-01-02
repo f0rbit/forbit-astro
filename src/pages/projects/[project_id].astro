@@ -1,24 +1,195 @@
 ---
-import ProjectPage from '../../components/projects/ProjectPage.astro'
-import Page from '../../layouts/Page.astro'
-import { get_project, type AppLocals } from '../../utils'
-const { project_id } = Astro.params
+import "../../styles/reading.css";
+import Page from "../../layouts/Page.astro";
+import Breadcrumb from "../../components/Breadcrumb.astro";
+import Entry from "../../components/Entry.astro";
+import Notice from "../../components/Notice.astro";
+import ProjectWeeks from "../../components/ProjectWeeks.astro";
+import { events_for_repo, repo_name, repo_weeks, utc_day } from "../../lib/activity";
+import { cache_control } from "../../lib/http";
+import { demote_headings, read_minutes, render_markdown } from "../../lib/markdown";
+import { NOTICES } from "../../lib/notices";
+import { activity_note, interleave, post_chapter, PROJECT_WEEKS, year_range } from "../../lib/project-weeks";
+import { format_date, plural } from "../../lib/time";
+import {
+	cached_html,
+	find_public,
+	load_activity,
+	load_posts,
+	load_projects,
+	posts_for_project,
+	series_for_post,
+	series_title,
+	type AppLocals,
+} from "../../utils";
 
-// fetch the project from api
-const project = project_id ? await get_project(Astro.locals as AppLocals, project_id) : null
+const locals = Astro.locals as AppLocals;
+const { project_id } = Astro.params;
+const now = Date.now();
 
-const description = project?.description ?? (project?.name ? `Project page for ${project.name}` : `Invalid project`)
-const ogImage = `https://forbit.dev/og/project/${project_id}.png`
+// The public list is the only source: by-name upstream lookups ignore visibility.
+const found = find_public(await load_projects(locals), (p) => p.project_id === project_id);
+const project = found.ok ? found.value : undefined;
+const unavailable = !found.ok;
+if (!project) Astro.response.status = unavailable ? 503 : 404;
 
-// No per-visitor state on this route (no auth/cookies/personalisation — all
-// data comes from Astro.locals.providers), so the edge can safely cache the
-// response. s-maxage mirrors the project/project-html SWR TTL (3600s). A miss is never
-// stored: the project may be about to be published, or the upstream may be down.
-Astro.response.headers.set('Cache-Control', project ? 'public, s-maxage=3600, stale-while-revalidate=86400' : 'no-store')
+const specification = project?.specification;
+const repo_url = project?.repo_url;
+// Only a GitHub repository has activity to report on.
+const repo = repo_url ? repo_name(repo_url) : null;
+const [html, activity, loaded_posts] = await Promise.all([
+	project && specification
+		? cached_html(locals, "project-html", project.project_id, () =>
+				render_markdown(specification).then(demote_headings),
+			)
+		: "",
+	repo ? load_activity(locals, now) : undefined,
+	project ? load_posts(locals) : undefined,
+]);
+
+const items = activity?.ok ? activity.value.value : [];
+const activity_failed = activity !== undefined && (!activity.ok || (!activity.value.complete && items.length === 0));
+const covered = activity?.ok && !activity_failed ? activity.value : undefined;
+const note = covered ? activity_note(covered, now) : "";
+const weeks = repo ? repo_weeks(events_for_repo(items, repo), utc_day(now)).slice(0, PROJECT_WEEKS) : [];
+const commits = weeks.reduce((sum, week) => sum + week.commits, 0);
+const latest = weeks.at(0)?.rows[0].date;
+
+const all_posts = loaded_posts?.ok ? loaded_posts.value.value : [];
+const posts = project ? posts_for_project(all_posts, project) : [];
+const { chapters, older } = interleave(weeks, posts);
+const featured = older.slice(0, 1).map(post_chapter);
+const subject = (title: string, part: number | undefined) =>
+	part ? `#${part.toString()} · ${series_title(title)}` : title;
+
+const partial = [activity, loaded_posts].some((loaded) => loaded && (!loaded.ok || !loaded.value.complete));
+Astro.response.headers.set("Cache-Control", cache_control(3600, { failed: !project, partial }));
+
+const missing = unavailable ? NOTICES.projects : NOTICES.not_found;
+const description = project ? (project.description ?? `Project page for ${project.name}`) : missing.text;
 ---
 
-<Page title={project?.name ?? '404'} description={description} canonical={`https://forbit.dev/projects/${project_id}`} ogImage={ogImage}>
-    <div class="stack" style="overflow-x: hidden;">
-        {project ? <ProjectPage project={project} /> : <p class="text-muted" style="text-align: center;">Invalid Project!</p>}
-    </div>
+<Page
+	title={project?.name ?? missing.title}
+	description={description}
+	canonical={project ? `https://forbit.dev/projects/${project.project_id}` : undefined}
+	ogImage={project ? `https://forbit.dev/og/project/${project.project_id}.png` : undefined}
+	noindex={!project}
+	interior={Boolean(project)}
+>
+	{
+		project ? (
+			<>
+				<Breadcrumb trail={[{ label: "projects", href: "/projects" }, { label: project.name }]} />
+				<header class="intro">
+					<h1 class="display">{project.name}</h1>
+					{project.description && <p class="opening">{project.description}</p>}
+					<nav class="cluster links" aria-label="Project links">
+						{project.link_url && (
+							<a class="read" href={project.link_url}>
+								{project.link_text ?? `visit ${project.name}`} ↗
+							</a>
+						)}
+						{repo_url && (
+							<a class="read" href={repo ? `https://github.com/${repo}` : repo_url}>
+								{repo ? "GitHub" : "repository"} ↗
+							</a>
+						)}
+						{posts.length > 0 && (
+							<a class="read" href={older.length > 0 ? "#series" : "#work"}>
+								{plural(posts.length, "post")} ↓
+							</a>
+						)}
+					</nav>
+				</header>
+				{!repo_url && <p class="small">No public repository linked.</p>}
+				{activity_failed && <Notice {...NOTICES.activity} />}
+				{note && <p class="small note">{note}</p>}
+				{covered && weeks.length === 0 && (
+					<p class="small">
+						{covered.complete
+							? "No public activity in the last 365 days."
+							: `No public activity since ${format_date(covered.reaches)}.`}
+					</p>
+				)}
+				{latest && (
+					<section class="weeks" id="work">
+						<header class="chapter">
+							<h2>recent work</h2>
+							<span class="meta">last commit · {format_date(latest)}</span>
+						</header>
+						<ProjectWeeks chapters={chapters} posts={all_posts} />
+						<p class="spread history">
+							<small>{plural(commits, "latest commit")} · grouped by week</small>
+							<a class="underline" href={`https://github.com/${repo}/commits`}>
+								full history ↗
+							</a>
+						</p>
+					</section>
+				)}
+				{older.length > 0 && (
+					<section class="block" id="series">
+						<header class="chapter">
+							<h2>writing about {project.name}</h2>
+							<span class="meta">{year_range(older)}</span>
+						</header>
+						<ProjectWeeks chapters={featured} posts={all_posts} />
+						{older.slice(1).map((post) => (
+							<Entry
+								href={`/blog/${post.group}/${post.slug}`}
+								date={post.published_at}
+								subject={subject(post.title, series_for_post(all_posts, post)?.number)}
+								meta={`${read_minutes(post.content).toString()} min`}
+							/>
+						))}
+					</section>
+				)}
+				{html && (
+					<details class="original">
+						<summary>original README</summary>
+						<div class="prose" set:html={html} />
+					</details>
+				)}
+				{!latest && (
+					<nav class="endnote">
+						<a href="/projects">← all projects</a>
+					</nav>
+				)}
+			</>
+		) : (
+			<Notice {...missing} display />
+		)
+	}
 </Page>
+
+<style>
+	.note {
+		margin-bottom: var(--space-md);
+	}
+	.links {
+		gap: var(--space-lg);
+		margin-top: var(--space-lg);
+	}
+	.weeks .chapter .meta,
+	.history {
+		font: var(--log);
+	}
+	#series .chapter .meta {
+		font-family: var(--font-mono);
+	}
+	.history {
+		padding-top: var(--space-ml);
+	}
+	.original {
+		margin-top: var(--space-xl);
+		font-size: var(--text-xs);
+	}
+	.original summary {
+		min-height: var(--section);
+		padding-block: var(--space-xs);
+		cursor: pointer;
+	}
+	.original .prose {
+		margin-top: var(--space-ml);
+	}
+</style>

@@ -1,76 +1,95 @@
 ---
-import Page from '../layouts/Page.astro'
-import PromptLine from '../components/PromptLine.astro'
-import ProjectList from '../components/projects/ProjectList.astro'
-import { get_projects, type AppLocals } from '../utils'
+import Page from "../layouts/Page.astro";
+import Entry from "../components/Entry.astro";
+import Notice from "../components/Notice.astro";
+import ProjectRow from "../components/ProjectRow.astro";
+import { utc_day } from "../lib/activity";
+import { cache_control } from "../lib/http";
+import { NOTICES } from "../lib/notices";
+import { activity_note, index_rows } from "../lib/project-weeks";
+import { load_activity, load_projects, type AppLocals } from "../utils";
 
-const projects = (await get_projects(Astro.locals as AppLocals)).toSorted((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()) || null;
-const invalid = projects.length === 0
+const locals = Astro.locals as AppLocals;
+const now = Date.now();
+const [loaded, activity] = await Promise.all([load_projects(locals), load_activity(locals, now)]);
 
-export const prerender = false
-
-// No per-visitor state on this route — safe for the edge to cache briefly. An empty
-// list usually means the upstream failed, so it is not stored.
-Astro.response.headers.set('Cache-Control', invalid ? 'no-store' : 'public, s-maxage=300, stale-while-revalidate=86400')
+const items = activity.ok ? activity.value.value : [];
+const projects = loaded.ok ? loaded.value.value : [];
+const { recent, rest } = index_rows(projects, items, utc_day(now));
+const failed = !loaded.ok;
+const activity_failed = !activity.ok || (!activity.value.complete && items.length === 0);
+const note = activity.ok && !activity_failed ? activity_note(activity.value, now) : "";
+const partial = !activity.ok || !activity.value.complete;
+if (failed) Astro.response.status = 503;
+Astro.response.headers.set("Cache-Control", cache_control(300, { failed, partial }));
 ---
 
-<Page title="Projects" description="A list of all my projects, including specifcation and recent activity" keywords={["projects", "programming", "software engineer", "side projects", "web dev side projects", "tech journey"]} canonical='https://forbit.dev/projects' ogImage="https://forbit.dev/og/default.png">
-    <div class="stack">
-        {
-            invalid ? (
-                <p class="text-muted" style="text-align: center;">Invalid response from Projects API</p>
-            ) : (
-                <>
-                    <div class="row row-between projects-header">
-                        <div>
-                            <PromptLine cmd="ls --projects" />
-                            <h1 class="projects-title">Projects</h1>
-                        </div>
-                        <span class="text-sm text-muted"># {projects.length} repositories</span>
-                    </div>
-
-                    <div class="cluster projects-filters">
-                        <span class="filter-chip filter-chip--active">--all</span>
-                        <span class="filter-chip">--in-dev</span>
-                        <span class="filter-chip">--finished</span>
-                        <span class="filter-chip">--released</span>
-                        <span class="filter-chip">--lang=all</span>
-                    </div>
-
-                    <main class="grid grid-3">
-                        <ProjectList projects={projects} select={null} />
-                    </main>
-
-                    <PromptLine cmd="" cursor={true} />
-                </>
-            )
-        }
-    </div>
+<Page
+	title="Projects"
+	description="A list of all my projects, including specifcation and recent activity"
+	keywords={["projects", "programming", "software engineer", "side projects", "web dev side projects", "tech journey"]}
+	canonical="https://forbit.dev/projects"
+	ogImage="https://forbit.dev/og/default.png"
+	noindex={failed}
+>
+	<header class="page-top spread">
+		<h1 class="display">projects</h1>
+		{projects.length > 0 && <a class="small underline" href="/timeline">all repositories by day →</a>}
+	</header>
+	{failed && <Notice {...NOTICES.projects} />}
+	{!failed && projects.length === 0 && <Notice {...NOTICES.projects_empty} />}
+	{projects.length > 0 && activity_failed && <Notice {...NOTICES.activity} />}
+	{projects.length > 0 && note && <p class="small note">{note}</p>}
+	{
+		recent.length > 0 && (
+			<section>
+				<header class="chapter">
+					<h2>recent work</h2>
+					<small>last commit · 52 weeks</small>
+				</header>
+				{recent.map((row) => (
+					<ProjectRow {...row} />
+				))}
+			</section>
+		)
+	}
+	{
+		rest.length > 0 && (
+			<section class:list={["more", { block: recent.length > 0 }]}>
+				<header class="chapter">
+					<h2>{recent.length > 0 ? "more projects" : "all projects"}</h2>
+				</header>
+				{rest.map((project) => (
+					<Entry
+						href={`/projects/${project.project_id}`}
+						name={project.name}
+						subject={project.description ?? ""}
+					/>
+				))}
+			</section>
+		)
+	}
 </Page>
 
 <style>
-    .projects-header {
-        align-items: flex-end;
-    }
-    .projects-title {
-        font-size: var(--text-3xl);
-        font-weight: 700;
-        letter-spacing: -0.02em;
-        margin-top: var(--space-xs);
-    }
-    .projects-filters {
-        margin-bottom: var(--space-xs);
-    }
-    .filter-chip {
-        font-size: var(--text-xs);
-        padding: 0.35rem 0.7rem;
-        border-radius: var(--radius);
-        border: 1px solid var(--term-border-inner);
-        color: var(--fg-muted);
-        font-family: var(--font-mono);
-    }
-    .filter-chip--active {
-        border-color: var(--accent);
-        color: var(--accent);
-    }
+	.note {
+		margin-bottom: var(--space-md);
+	}
+	.more :global(.entry) {
+		grid-template-columns: 11rem minmax(0, 1fr);
+	}
+	.more :global(b) {
+		font-size: var(--text-base);
+		font-weight: 500;
+	}
+	.more :global(.subject) {
+		font-size: var(--text-sm);
+		color: var(--fg-muted);
+	}
+	@media (max-width: 768px) {
+		.more :global(.entry) {
+			grid-template-columns: minmax(0, 1fr);
+			gap: var(--space-2xs);
+		}
+	}
 </style>

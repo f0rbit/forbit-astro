@@ -20,17 +20,7 @@ export default define_lint_config({
 	// __tests__/integration/cache.test.ts, not dependency injection) —
 	// documented ambient-effect exception rather than a clock-provider
 	// refactor in this lint-adoption pass.
-	// lib/time.ts's `now: Date = new Date()` default parameters ARE the
-	// clock-provider pattern (every formatter takes `now` explicitly and
-	// only defaults to a fresh Date for real call sites; tests always pass
-	// an explicit `now`) — the rule can't distinguish an injectable default
-	// from a truly hidden ambient read, so it's listed here rather than
-	// forced into a required param for no testability gain.
-	// components/blog/PublishTime.tsx reads `new Date()` ONCE at the top of
-	// the component and threads it explicitly into every lib/time.ts call —
-	// the single-ambient-read-at-the-boundary shape this rule exists to
-	// encourage, just not automatically recognised as such.
-	ambient_effect_files: ["src/lib/cache.ts", "src/lib/time.ts", "src/components/blog/PublishTime.tsx"],
+	ambient_effect_files: ["src/lib/cache.ts"],
 	// IMPORTANT: point the ESLint<->oxlint rule dedupe at the CANONICAL
 	// oxlint config, not the repo's `.oxlintrc.json`. Our `.oxlintrc.json`
 	// adds `files`-scoped overrides for `**/*.astro` (see that file) so
@@ -72,7 +62,7 @@ export default define_lint_config({
 			// fetch boundary is how thrown network/JSON errors become
 			// Result values (corpus-patterns). Not rewriting this to
 			// closures in a lint-baseline pass.
-			files: ["src/providers/**/*.ts", "src/lib/cache.ts", "src/lib/build-data.ts"],
+			files: ["src/providers/**/*.ts", "src/lib/cache.ts"],
 			rules: {
 				"functional/no-classes": "off",
 				"functional/no-this-expressions": "off",

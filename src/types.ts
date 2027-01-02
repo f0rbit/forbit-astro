@@ -1,19 +1,21 @@
 /// <reference types="astro/client" />
 
+import type { FeedItem, HistoryItem, OtherItem } from "./lib/activity";
+
 export type { Project } from "@devpad/api";
 
-export const PROJECT_STATUS = {
-	DEVELOPMENT: "DEVELOPMENT",
-	RELEASED: "RELEASED",
-	STOPPED: "STOPPED",
-	LIVE: "LIVE",
-	FINISHED: "FINISHED",
-	PAUSED: "PAUSED",
-	ABANDONED: "ABANDONED",
-} as const;
+export type ActivityWindow = { items: FeedItem[]; complete: boolean; reaches: string /* UTC YYYY-MM-DD */ };
 
-// eslint-disable-next-line @typescript-eslint/naming-convention -- companion type shares the const's name deliberately (const-object + derived-union-type pattern)
-export type PROJECT_STATUS = (typeof PROJECT_STATUS)[keyof typeof PROJECT_STATUS];
+/** All history. `reaches` is null when complete, else the oldest UTC day read. */
+export type HistoryWindow = {
+	commits: HistoryItem[];
+	others: OtherItem[];
+	complete: boolean;
+	reaches: string | null;
+};
+
+/** `complete: false` means part of the source failed; `fetched_at` is when the oldest part was read (epoch ms). */
+export type Loaded<T> = { value: T; complete: boolean; fetched_at: number };
 
 export const PROJECT_VISIBILITY = {
 	PUBLIC: "PUBLIC",
@@ -26,51 +28,6 @@ export const PROJECT_VISIBILITY = {
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- companion type shares the const's name deliberately (const-object + derived-union-type pattern)
 export type PROJECT_VISIBILITY = (typeof PROJECT_VISIBILITY)[keyof typeof PROJECT_VISIBILITY];
-
-export const SKILL = {
-	JAVA: "Java",
-	SQL: "SQL",
-	PHP: "PHP",
-	GAMEMAKER: "GameMaker",
-	SCRATCH: "Scratch",
-	JAVASCIPRT: "JavaScript",
-	HTML: "HTML",
-	CSS: "CSS",
-	LEADERSHIP: "Leadership",
-	DEPLOYMENT: "Deployment",
-	AWS: "AWS",
-	AGILE: "Agile",
-};
-
-export const SKILL_EVENT_TYPE = {
-	BEGIN: "BEGIN",
-	LEARN: "LEARN",
-	MASTER: "MASTER",
-};
-
-export function sort_skill_event(a: SkillEventType, b: SkillEventType) {
-	if (a == SKILL_EVENT_TYPE.BEGIN) return -1;
-	if (a == SKILL_EVENT_TYPE.MASTER) return 1;
-	if (b == SKILL_EVENT_TYPE.BEGIN) return 1;
-	if (b == SKILL_EVENT_TYPE.MASTER) return -1;
-	return 0;
-}
-
-export type Skill = (typeof SKILL)[keyof typeof SKILL];
-
-export type SkillEventType = (typeof SKILL_EVENT_TYPE)[keyof typeof SKILL_EVENT_TYPE];
-
-export type SkillEvent = { skill: Skill; events: SkillEventType[] };
-
-export const AWARD_TYPE = {
-	CERTIFICATE: "Certifcation",
-	EDUCATION: "Education",
-	AWARD: "Award",
-};
-
-export type AwardType = (typeof AWARD_TYPE)[keyof typeof AWARD_TYPE];
-
-export type Award = { type: AwardType; title: string; description?: string };
 
 export const BLOG_GROUP = {
 	DEVTO: "devto",
@@ -89,4 +46,6 @@ export type Post = {
 	published_at: string;
 	tag_list: string[];
 	content: string;
+	/** devpad's internal project ids (`Project.id`), empty for dev.to posts. */
+	project_ids: string[];
 };

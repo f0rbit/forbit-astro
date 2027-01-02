@@ -1,167 +1,202 @@
 ---
-import remarkHtml from "remark-html";
+import "../../../styles/reading.css";
 import Page from "../../../layouts/Page.astro";
-import PromptLine from "../../../components/PromptLine.astro";
-import type { BlogGroup } from "../../../types";
-const { group, slug } = Astro.params;
-import { get_blog_post, get_blog_post_html, get_blog_posts, type AppLocals } from "../../../utils";
-import { remark } from "remark";
-import PublishTime from "../../../components/blog/PublishTime.tsx";
-import { post_category, read_minutes } from "../../../components/blog/BlogCard.astro";
+import Breadcrumb from "../../../components/Breadcrumb.astro";
+import Notice from "../../../components/Notice.astro";
+import PostArt from "../../../components/PostArt.astro";
+import SeriesAside from "../../../components/SeriesAside.astro";
+import { cache_control } from "../../../lib/http";
 import { article_json_ld } from "../../../lib/json-ld";
-import { ArrowLeft, ChevronRight, Calendar, Clock, ExternalLink } from "lucide-astro";
+import { read_minutes, render_markdown } from "../../../lib/markdown";
+import { NOTICES } from "../../../lib/notices";
+import { format_date } from "../../../lib/time";
+import type { BlogGroup, Post } from "../../../types";
+import {
+	cached_html,
+	find_public,
+	load_post_group,
+	load_posts,
+	load_projects,
+	project_for_post,
+	series_for_post,
+	series_title,
+	type AppLocals,
+} from "../../../utils";
 
-const post = await get_blog_post(Astro.locals as AppLocals, group as BlogGroup, slug as string);
+const locals = Astro.locals as AppLocals;
+const group = Astro.params.group as BlogGroup;
+const slug = Astro.params.slug as string;
 
-// Cache the rendered HTML (not just the raw markdown) so repeat requests
-// within the SWR TTL skip the remark parse entirely — see get_blog_post_html
-// in utils.ts, which reuses the same lib/cache.ts SWR infra as the post data.
+const all = await load_posts(locals);
+const posts = all.ok ? all.value.value : [];
+// Only the post's own source can say it does not exist.
+const found = find_public(await load_post_group(locals, group), (p) => p.slug === slug);
+const post = found.ok ? found.value : undefined;
 const html = post
-	? await get_blog_post_html(Astro.locals as AppLocals, group as BlogGroup, slug as string, async () => {
-			const file = await remark().use(remarkHtml).process(post.content);
-			return file.toString();
-		})
+	? await cached_html(locals, "blog-html", `${group}:${slug}`, () => render_markdown(post.content))
 	: "";
 
-const posts = await get_blog_posts(Astro.locals as AppLocals);
-const current_index = posts.findIndex((p) => p.group === group && p.slug === slug);
-const prev_post = current_index >= 0 ? posts[current_index + 1] : undefined;
-const next_post = current_index > 0 ? posts[current_index - 1] : undefined;
+const href_of = (p: Post) => `/blog/${p.group}/${p.slug}`;
+const index = posts.findIndex((p) => p.group === group && p.slug === slug);
+const older = index >= 0 ? posts[index + 1] : undefined;
+const newer = index > 0 ? posts[index - 1] : undefined;
 
-const category = post ? post_category(post) : undefined;
-const minutes = post ? read_minutes(post.content) : 0;
+const series = post ? series_for_post(posts, post) : undefined;
+const parts = (series?.parts ?? []).map((part) => ({
+	number: part.number,
+	title: series_title(part.post.title),
+	href: href_of(part.post),
+}));
+const at = parts.findIndex((part) => part.number === series?.number);
+const previous = at > 0 ? parts[at - 1] : undefined;
+const next = at >= 0 ? parts[at + 1] : undefined;
 
-export const prerender = false;
+// A projects outage only costs the link.
+const projects = post ? await load_projects(locals) : undefined;
+const links = post && projects?.ok ? project_for_post(projects.value.value, post) : [];
+const project = series ? links.find((p) => p.project_id === series.project) : links[0];
 
-// No per-visitor state on this route (no auth/cookies/personalisation — all
-// data comes from Astro.locals.providers), so the edge can safely cache the
-// response. s-maxage mirrors the blog/blog-html SWR TTL (1800s). A miss is never
-// stored: the post may be about to be published, or the upstream may be down.
-Astro.response.headers.set("Cache-Control", post ? "public, s-maxage=1800, stale-while-revalidate=86400" : "no-store");
+const unavailable = !found.ok;
+if (!post) Astro.response.status = unavailable ? 503 : 404;
+// The older and newer links come from both sources.
+const partial = !all.ok || !all.value.complete || projects?.ok === false;
+Astro.response.headers.set("Cache-Control", cache_control(1800, { failed: !post, partial }));
 
-const title = post && post.title ? post.title : "Blog Post";
-const canonical = `https://forbit.dev/blog/${group}/${slug}`;
-const og_image = `https://forbit.dev/og/blog/${group}/${slug}.png`;
-const jsonLd = post ? article_json_ld(post, canonical, og_image) : undefined;
+const missing = unavailable ? NOTICES.posts : NOTICES.not_found;
+const canonical = post ? `https://forbit.dev/blog/${group}/${slug}` : undefined;
+const og_image = post ? `https://forbit.dev/og/blog/${group}/${slug}.png` : undefined;
 ---
 
 <Page
-	title={title}
-	description={post?.description ?? "Blog Post"}
+	title={post?.title ?? missing.title}
+	description={post?.description ?? missing.text}
 	canonical={canonical}
 	ogImage={og_image}
-	ogType="article"
-	jsonLd={jsonLd}
+	ogType={post ? "article" : "website"}
+	jsonLd={post && canonical && og_image ? article_json_ld(post, canonical, og_image) : undefined}
+	noindex={!post}
+	interior={Boolean(post)}
 >
-	<div class="blog-post-column">
-		{
-			!post || !category ? (
-				<p>Error fetching blog post</p>
-			) : (
-				<>
-					<a href="/blog" class="row row-sm back-link text-sm text-subtle">
-						<ArrowLeft size={15} />
-						cd ~/blog
+	{
+		post ? (
+			<div class:list={[{ centered: !series }]}>
+				{series ? (
+					<Breadcrumb
+						trail={[
+							{ label: "writing", href: "/blog" },
+							{ label: series.name, href: project && `/projects/${project.project_id}#series` },
+							{ label: `${series.number.toString()} of ${String(parts.at(-1)?.number)}` },
+						]}
+					/>
+				) : (
+					<a class="back small" href="/blog">
+						← writing
 					</a>
-
-					<PromptLine cmd={`cat ${post.slug}.md`} />
-					<h1 class="post-title" transition:name={"title-" + post.slug}>
-						{post.title}
-					</h1>
-					<div class="row row-between post-meta font-mono text-sm text-subtle">
-						<div class="row row-sm post-meta-group">
-							<span class="row row-sm">
-								<Calendar size={13} />
-								<PublishTime client:visible date={post.published_at} />
-							</span>
-							<span class="row row-sm">
-								<Clock size={13} />
-								{minutes} min read
-							</span>
-							<span class:list={["post-category", category.class_name]}>{category.label}</span>
-						</div>
-						{post.url && (
-							<a href={post.url} class="row row-sm original-link">
-								<ExternalLink size={13} />
-								open on {category.label}
-							</a>
+				)}
+				<header class="intro">
+					<h1 class="display">{post.title}</h1>
+					<p class="meta">
+						<time datetime={post.published_at}>{format_date(post.published_at)}</time> &nbsp; / &nbsp;{" "}
+						{read_minutes(post.content)} min
+					</p>
+					{!series && project && (
+						<p class="meta">
+							project <a href={`/projects/${project.project_id}`}>{project.name} →</a>
+						</p>
+					)}
+					<PostArt slug={post.slug} />
+				</header>
+				<div class:list={[{ reading: series }]}>
+					{series && <SeriesAside name={series.name} parts={parts} current={series.number} project={project} />}
+					<div>
+						<article class="prose" set:html={html} />
+						{series ? (
+							<nav class="endnote stack" aria-label="Continue reading">
+								{previous && (
+									<p>
+										previous in the series
+										<a href={previous.href}>
+											← #{previous.number} · {previous.title}
+										</a>
+									</p>
+								)}
+								{next && (
+									<p>
+										next in the series
+										<a href={next.href}>
+											#{next.number} · {next.title} →
+										</a>
+									</p>
+								)}
+								{!next && project && (
+									<p>
+										end of the series
+										<a href={`/projects/${project.project_id}`}>what changed in {project.name} since then →</a>
+									</p>
+								)}
+							</nav>
+						) : (
+							<nav class="endnote spread" aria-label="Continue reading">
+								{older ? <a href={href_of(older)}>← {older.title}</a> : <span />}
+								{newer && <a href={href_of(newer)}>{newer.title} →</a>}
+							</nav>
 						)}
 					</div>
-
-					<article class="post-prose" set:html={html} />
-
-					<div class="row row-between post-nav text-sm">
-						{prev_post ? (
-							<a href={`/blog/${prev_post.group}/${prev_post.slug}`} class="lift row row-sm post-nav-link">
-								<ArrowLeft size={15} />
-								{prev_post.title}
-							</a>
-						) : (
-							<span />
-						)}
-						{next_post ? (
-							<a href={`/blog/${next_post.group}/${next_post.slug}`} class="lift row row-sm post-nav-link">
-								{next_post.title}
-								<ChevronRight size={15} />
-							</a>
-						) : (
-							<span />
-						)}
-					</div>
-				</>
-			)
-		}
-	</div>
+				</div>
+			</div>
+		) : (
+			<Notice {...missing} display />
+		)
+	}
 </Page>
 
 <style>
-	.blog-post-column {
-		max-width: 74ch;
-		margin-inline: auto;
+	.back {
+		font-family: var(--font);
+		text-decoration: underline;
 	}
-	.back-link {
-		text-decoration: none;
-		margin-bottom: var(--space-md);
+	.reading {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 3.1fr);
+		gap: var(--space-xl);
+		align-items: start;
 	}
-	.post-title {
-		font-size: var(--text-4xl);
-		line-height: 1.1;
-		margin-bottom: var(--space-sm);
+	@media (max-width: 768px) {
+		.reading {
+			grid-template-columns: minmax(0, 1fr);
+			gap: var(--space-lg);
+		}
 	}
-	.post-meta {
-		padding-bottom: var(--space-md);
-		border-bottom: 1px solid var(--term-border-inner);
-		margin-bottom: var(--space-lg);
-		flex-wrap: wrap;
-		row-gap: var(--space-xs);
+	/* The post's drawing: outside the reading column, or at the series header's edge. */
+	:global(.intro:has(> .plate)) {
+		position: relative;
+		padding-inline-end: calc(5.625rem + var(--space-lg));
 	}
-	.post-meta-group {
-		flex-wrap: wrap;
-		row-gap: var(--space-xs);
+	:global(.intro > .plate) {
+		position: absolute;
+		inset-inline-end: 0;
+		top: 0;
+		width: 5.625rem;
+		opacity: 0.72;
 	}
-	.post-category {
-		color: var(--term-link);
+	:global(.centered .intro:has(> .plate)) {
+		padding-inline-end: 0;
 	}
-	.post-category.category-devto {
-		color: var(--term-gray-72);
+	:global(.centered .intro > .plate) {
+		inset-inline: calc(100% + var(--space-xl)) auto;
 	}
-	.original-link {
-		text-decoration: none;
-	}
-
-	.post-prose {
-		font-size: var(--text-md, 1rem);
-		line-height: 1.75;
-		color: var(--term-gray-85);
-	}
-
-	.post-nav {
-		margin-top: var(--space-lg);
-		border-top: 1px solid var(--term-border-inner);
-		padding-top: var(--space-md);
-	}
-	.post-nav-link {
-		color: var(--fg-muted);
-		text-decoration: none;
+	/* No room beside the title: tuck it above, next to the back link or breadcrumb. */
+	@media (max-width: 960px) {
+		:global(.intro:has(> .plate)) {
+			margin-top: var(--space-xl);
+			padding-inline-end: 0;
+		}
+		:global(.intro > .plate),
+		:global(.centered .intro > .plate) {
+			inset: auto 0 100% auto;
+		}
+		:global(nav[aria-label="Breadcrumb"]:has(+ .intro > .plate)) {
+			max-width: calc(100% - 5.625rem - var(--space-ms));
+		}
 	}
 </style>

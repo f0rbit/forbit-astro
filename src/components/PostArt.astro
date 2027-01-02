@@ -1,0 +1,23 @@
+---
+interface Props {
+	slug: string;
+}
+
+// Inlined, not linked: the drawings are drawn in currentColor.
+const art = import.meta.glob<string>("../assets/art/*.svg", { query: "?raw", import: "default", eager: true });
+const svg = art[`../assets/art/${Astro.props.slug}.svg`];
+---
+
+{svg && <div class="plate" aria-hidden="true" set:html={svg} />}
+
+<style>
+	.plate {
+		color: var(--fg);
+		pointer-events: none;
+	}
+	.plate :global(svg) {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+</style>

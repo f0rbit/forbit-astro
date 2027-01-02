@@ -1,0 +1,446 @@
+@layer reset, tokens, components, utilities, site;
+
+@import "@f0rbit/ui/styles/reset";
+@import "@f0rbit/ui/styles/tokens";
+@import "@f0rbit/ui/styles/utilities";
+/* Not a public export until f0rbit/ui#54, so the shipped source is imported by path. */
+@import "../../node_modules/@f0rbit/ui/src/styles/components/breadcrumb.css" layer(components);
+/* _base carries the touch hit areas for .btn. */
+@import "../../node_modules/@f0rbit/ui/src/styles/components/_base.css" layer(components);
+@import "../../node_modules/@f0rbit/ui/src/styles/components/button.css" layer(components);
+
+@layer site {
+	:root {
+		color-scheme: dark;
+		--font: "neue-haas-grotesk-text", Inter, Helvetica, Arial, system-ui, sans-serif;
+		--book: ui-serif, "New York", "Iowan Old Style", Charter, Georgia, "Noto Serif", serif;
+		--font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+		/* Resolved here, before .shell remaps the spacing steps. */
+		--section: var(--space-lg);
+		--interval: var(--space-ml);
+		--air: calc(2 * var(--section));
+		--gutter: clamp(var(--space-md), 4vw, var(--section));
+		--display: clamp(var(--text-2xl), 3.6vw, var(--text-4xl));
+		--log: var(--text-xs) / var(--text-xs-lh) var(--font-mono);
+		--rule: 1px solid var(--border-card);
+	}
+
+	body {
+		color: var(--fg);
+		overflow-wrap: anywhere;
+	}
+	/* Link buttons keep the library's colour and focus ring. */
+	a:where(:not(.btn)) {
+		color: inherit;
+		text-underline-offset: 0.21em;
+		text-decoration-thickness: 1px;
+	}
+	a:hover,
+	a[aria-current] {
+		text-decoration: underline;
+		filter: none;
+	}
+	::selection {
+		background: var(--fg);
+		color: var(--bg);
+	}
+	:focus-visible {
+		outline-color: var(--focus);
+	}
+	a:where(:not(.btn)):focus-visible,
+	summary:focus-visible {
+		outline: var(--space-2xs) solid var(--focus);
+		outline-offset: var(--space-2xs);
+	}
+	time,
+	.meta {
+		font: var(--text-xs) / var(--text-xs-lh) var(--font-mono);
+		color: var(--fg-subtle);
+		font-variant-numeric: tabular-nums;
+	}
+	.meta {
+		font-family: var(--font);
+	}
+	small,
+	.small,
+	.mast nav,
+	.foot,
+	.chapter a,
+	.jump,
+	.page-top .cluster,
+	.read,
+	.notice a,
+	.chronicle time,
+	.chronicle summary {
+		font-size: var(--text-xs);
+	}
+	small,
+	.small,
+	.mast nav,
+	.foot,
+	.chapter a,
+	.chronicle time,
+	.chronicle summary,
+	.raw a span {
+		color: var(--fg-subtle);
+	}
+
+	/* shell */
+	.shell {
+		--space-xl: var(--section);
+		--space-lg: var(--interval);
+		--space-ml: calc(var(--space-ms) + var(--space-2xs));
+		--text-xl: var(--text-base);
+		width: min(100%, 56rem);
+		margin: auto;
+		padding-inline: var(--gutter);
+		font-size: var(--text-sm);
+	}
+	.spread,
+	.mast,
+	.foot,
+	.chapter {
+		display: flex;
+		justify-content: space-between;
+		gap: var(--space-ml);
+		align-items: baseline;
+		flex-wrap: wrap;
+	}
+	.mast {
+		align-items: center;
+		border-bottom: var(--rule);
+		padding-block: var(--space-xs);
+		flex-wrap: nowrap;
+	}
+	.mast nav,
+	.mast nav a {
+		display: flex;
+		align-items: center;
+	}
+	.mast nav {
+		gap: var(--space-lg);
+	}
+	.mast nav a,
+	.mast .mark {
+		min-height: var(--tap-target);
+	}
+	.mast a:hover,
+	.mast a[aria-current] {
+		color: var(--fg);
+	}
+	.mark {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-sm);
+		letter-spacing: -0.055em;
+		font-size: var(--text-xl);
+		font-weight: var(--font-semibold);
+	}
+	/* The art has about 4px of empty space on each side at this size. */
+	.mark img {
+		margin-inline: calc(-1 * var(--space-xs));
+	}
+	.mast .mark:hover {
+		text-decoration: none;
+	}
+	.foot {
+		align-items: center;
+		gap: var(--space-xs);
+		margin-top: var(--air);
+		border-top: var(--rule);
+		padding-block: var(--space-ms);
+	}
+	.foot nav {
+		display: flex;
+		gap: var(--space-xs);
+	}
+	.foot > a {
+		display: grid;
+		place-items: center;
+		min-height: var(--tap-target);
+	}
+	.foot > a:hover,
+	.foot > a:focus-visible {
+		background: var(--bg-alt);
+		color: var(--fg);
+	}
+	.foot svg {
+		width: var(--text-base);
+		height: var(--text-base);
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	/* The library's tooltip look. Centred on screen unless it can sit above the button that opened it. */
+	.wip {
+		margin: auto;
+		padding: var(--space-xs) var(--space-ms);
+		border: 1px solid var(--border);
+		border-radius: var(--radius-lg);
+		background: var(--bg);
+		box-shadow: var(--shadow-sm);
+		color: var(--fg);
+	}
+	@supports (position-area: top) {
+		.wip {
+			position-anchor: auto;
+			position-area: top;
+			position-try-fallbacks: flip-block;
+			inset: auto;
+			margin: 0 0 var(--space-xs);
+		}
+	}
+	/* page headings */
+	.display {
+		font: 500 var(--display) / 1.04 var(--font);
+		letter-spacing: -0.048em;
+		text-wrap: balance;
+	}
+	.page-top {
+		margin-block: var(--air) var(--space-xl);
+	}
+	.page-top p,
+	.intro .meta {
+		margin-top: var(--space-ml);
+	}
+	.interior {
+		padding-block: var(--space-xl);
+	}
+	.interior + .foot {
+		margin-top: var(--space-xl);
+	}
+	.intro {
+		margin-block: var(--space-lg) var(--space-xl);
+	}
+	.intro h1 {
+		margin-bottom: var(--space-ml);
+	}
+	.opening {
+		font: var(--text-base) / 1.5 var(--book);
+		max-width: 45ch;
+		color: var(--fg-muted);
+	}
+
+	/* links: jump rows, "read on" links, prev/next */
+	.jump,
+	.page-top .cluster {
+		gap: var(--space-lg);
+	}
+	.jump {
+		margin-top: var(--space-lg);
+	}
+	.read {
+		font-weight: var(--font-semibold);
+	}
+	.read span {
+		margin-inline-start: var(--space-sm);
+	}
+	.read,
+	.jump a,
+	.notice a,
+	.chapter a,
+	.page-top a {
+		display: inline-flex;
+		align-items: center;
+		min-height: var(--section);
+	}
+	.jump a,
+	.notice a,
+	.page-top .cluster a,
+	.underline {
+		text-decoration: underline;
+	}
+	/* lists */
+	.block {
+		margin-top: var(--air);
+	}
+	.chapter {
+		border-bottom: 1px solid var(--fg-subtle);
+		padding-bottom: var(--space-ms);
+	}
+	.chapter h2 {
+		font-size: var(--text-base);
+		letter-spacing: -0.035em;
+	}
+	.chapter a:hover {
+		color: var(--accent);
+	}
+	.entry {
+		display: grid;
+		grid-template-columns: 7rem minmax(0, 1fr) auto;
+		gap: var(--space-lg);
+		align-items: baseline;
+		padding-block: var(--space-ml);
+		border-bottom: var(--rule);
+	}
+	.entry .subject {
+		font-size: var(--text-base);
+		letter-spacing: -0.026em;
+		line-height: 1.3;
+	}
+	.entry:hover {
+		text-decoration: none;
+	}
+	.entry:hover .subject {
+		text-decoration: underline;
+	}
+	.entry .meta {
+		white-space: nowrap;
+	}
+	.work .entry,
+	.work .entry :is(b, .subject, .meta) {
+		font: var(--log);
+		letter-spacing: normal;
+	}
+	.work .entry {
+		padding-block: var(--space-sm);
+		border-bottom: none;
+	}
+	.work .entry:hover {
+		background: var(--primary-tint-hover);
+	}
+	.work .entry b {
+		font-weight: var(--font-semibold);
+	}
+	.work .entry .subject {
+		color: var(--fg-muted);
+	}
+
+	/* dated chapter: label column beside its text */
+	.chronicle {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 3.1fr);
+		gap: var(--space-xl);
+		align-items: start;
+		padding-block: var(--space-lg);
+		border-bottom: var(--rule);
+	}
+	.chronicle h3 {
+		font-size: var(--text-lg);
+		font-weight: 500;
+		line-height: 1.25;
+		letter-spacing: -0.035em;
+		margin-block: var(--space-sm) var(--space-ms);
+	}
+	.chronicle p {
+		max-width: 59ch;
+		color: var(--fg-muted);
+	}
+	.chronicle summary {
+		cursor: pointer;
+		margin-top: var(--space-xs);
+		padding-block: var(--space-xs);
+		min-height: var(--section);
+	}
+
+	/* commit rows: .event is repo / sha / message, .raw a is sha / message */
+	.event,
+	.raw a {
+		display: grid;
+		grid-template-columns: 12ch 7ch minmax(0, 1fr);
+		gap: 0 var(--space-md);
+		padding-block: var(--space-sm);
+		align-items: baseline;
+		font: var(--log);
+	}
+	.raw a {
+		grid-template-columns: 7ch minmax(0, 1fr);
+	}
+	.event strong,
+	.event .meta {
+		font: inherit;
+	}
+	.event .meta {
+		color: var(--accent);
+		text-decoration: underline;
+	}
+	.event span:last-child {
+		color: var(--fg-muted);
+	}
+	.event:hover,
+	.raw a:hover {
+		text-decoration: none;
+		background: var(--primary-tint-hover);
+	}
+	.raw a:hover span {
+		color: var(--accent);
+	}
+
+	/* notices: empty, failure, not found */
+	.notice {
+		max-width: 52ch;
+		margin-block: var(--air);
+		border-top: var(--rule);
+		padding-top: var(--space-lg);
+	}
+	.notice h2 {
+		font-size: var(--text-xl);
+		font-weight: 500;
+		letter-spacing: -0.02em;
+	}
+	.notice p {
+		color: var(--fg-muted);
+		margin-block: var(--space-ms) var(--space-ml);
+	}
+	.notice .meta {
+		display: block;
+		margin-bottom: var(--space-ml);
+	}
+	.failure .meta {
+		color: var(--error-fg);
+	}
+
+	@media (max-width: 768px) {
+		:root {
+			--air: var(--section);
+		}
+		.mast {
+			gap: var(--space-ms);
+			padding-block: var(--space-2xs);
+		}
+		.mast nav,
+		.jump,
+		.page-top .cluster {
+			gap: var(--space-md);
+		}
+		.mark {
+			font-size: var(--text-base);
+			gap: var(--space-xs);
+		}
+		.intro {
+			margin-block: var(--space-lg);
+		}
+		.entry {
+			grid-template-columns: minmax(0, 1fr) auto;
+			gap: var(--space-xs) var(--space-md);
+		}
+		.entry .subject {
+			grid-row: 2;
+			grid-column: 1 / -1;
+		}
+		.work .entry .meta {
+			align-self: center;
+		}
+		.chronicle {
+			grid-template-columns: minmax(0, 1fr);
+			gap: var(--space-ms);
+		}
+		.event {
+			grid-template-columns: minmax(0, 1fr) auto;
+		}
+		.event span:last-child {
+			grid-column: 1 / -1;
+		}
+	}
+
+	@media (max-width: 359px) {
+		.mast {
+			gap: var(--space-xs);
+		}
+		.mast nav {
+			gap: var(--space-ms);
+		}
+	}
+}
