@@ -12,7 +12,7 @@ Without a rebuild, the caches expire on their own. Times are in `src/utils.ts` (
 
 ## A drawing for a post
 
-Optional: add `src/assets/art/<slug>.svg`, then commit and push. It shows on the post, and on the home page while that post is the newest. Posts without one just look plain. Use a `360×240` viewBox, `currentColor` only, the line weights, hatching and registration marks of the existing drawings, ids prefixed with the slug, and at most 3 KB. The site hides it from screen readers.
+Optional: add `src/assets/art/<slug>.svg`, then commit and push. It shows on the post, and on the home page while that post is the newest. Steps and drawing rules: [AGENTS.md](../AGENTS.md), "Adding a drawing for a new post".
 
 ## RSS delay
 
