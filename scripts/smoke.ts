@@ -22,11 +22,14 @@ type Outcome = { status: number; notes: string[]; sizes: string };
 // Upstream failures are cached for 60 s, so a sooner retry would only read the same failure back.
 const RETRY_MS = 65_000;
 
-// CSS is 9 KB shared, +2 for prose and +3 for the calendar and timeline. JS is the pulse script,
-// +40 for the calendar. /timeline has no HTML ceiling: it renders all history on purpose.
-const PAGE: Budget = { css: 9, js: 2.5 };
-const READING: Budget = { css: 11, js: 2.5 };
-const TIMELINE: Budget = { css: 12, js: 42.5 };
+// CSS is 9 KB shared, +2 for prose and +3 for the calendar and timeline. JS counts script files
+// only: Astro inlines the pulse script, so that is in the HTML. The calendar adds 40. /timeline has no HTML ceiling: it renders all history on purpose.
+const PAGE: Budget = { css: 9, js: 1.5 };
+const READING: Budget = { css: 11, js: 1.5 };
+const TIMELINE: Budget = { css: 12, js: 41.5 };
+
+// The only host that is measured.
+const SITE_HOST = "forbit.dev";
 
 // Far fewer than all history holds: fewer means it was cut short.
 const TIMELINE_MIN_ROWS = 500;
@@ -58,13 +61,23 @@ const whole_timeline = (body: string): string | undefined => {
 const has_post_urls = (body: string) =>
 	/<loc>[^<]*\/blog\/[^/<]+\/[^/<]+<\/loc>/.test(body) ? undefined : "no post URLs";
 
-const checks_for = (post: string): Check[] => [
+const pulse_config = (expected: boolean) => (body: string) => {
+	if (body.includes("__PULSE_CONFIG__") === expected) return undefined;
+	return expected ? "no Pulse config" : "unexpected Pulse config";
+};
+
+const every =
+	(...inspectors: ((body: string) => string | undefined)[]) =>
+	(body: string) =>
+		inspectors.map((inspect) => inspect(body)).find((note) => note !== undefined);
+
+const checks_for = (post: string, measured: boolean): Check[] => [
 	{
 		path: "/",
 		status: 200,
 		type: "text/html",
 		includes: ACTIVITY_EVENT,
-		inspect: rows_match(HOME_ROW, "repo"),
+		inspect: every(rows_match(HOME_ROW, "repo"), pulse_config(measured)),
 		budget: { ...PAGE, html: 6 },
 	},
 	{ path: "/blog", status: 200, type: "text/html", budget: { ...PAGE, html: 6 } },
@@ -82,7 +95,7 @@ const checks_for = (post: string): Check[] => [
 	{ path: "/projects/devpad", status: 200, type: "text/html", budget: { ...READING, html: 14 } },
 	{ path: "/blog/dev/smoke-missing-post", status: 404, type: "text/html" },
 	{ path: "/projects/smoke-missing-project", status: 404, type: "text/html" },
-	{ path: "/smoke-missing-page", status: 404, type: "text/html" },
+	{ path: "/smoke-missing-page", status: 404, type: "text/html", inspect: pulse_config(false) },
 	{ path: "/og/default.png", status: 200, type: "image/png" },
 	{ path: "/rss.xml", status: 200, type: "application/rss+xml", includes: "<item>", skip_local: true },
 	{ path: "/sitemap-index.xml", status: 200, type: "application/xml", inspect: has_post_urls, skip_local: true },
@@ -203,7 +216,7 @@ export async function main() {
 	}
 
 	const is_local = /^https?:\/\/(localhost|127\.0\.0\.1)/.test(base);
-	const checks = checks_for(await find_post(base));
+	const checks = checks_for(await find_post(base), new URL(base).hostname === SITE_HOST);
 	const active = checks.filter((check) => !(is_local && check.skip_local));
 	const skipped = checks.filter((check) => is_local && check.skip_local);
 

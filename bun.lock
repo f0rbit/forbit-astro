@@ -8,7 +8,7 @@
         "@astrojs/cloudflare": "14.4.11",
         "@astrojs/solid-js": "8.0.1",
         "@devpad/api": "2.6.46",
-        "@f0rbit/pulse-client": "^0.0.1",
+        "@f0rbit/pulse-client": "0.1.0",
         "@f0rbit/ui": "1.4.2",
         "@solidjs/web": "2.0.6",
         "astro": "7.5.5",
@@ -240,7 +240,7 @@
 
     "@f0rbit/oxlint-config": ["@f0rbit/oxlint-config@0.2.0", "", {}, "sha512-XD8OB9aScov4MY10o06N+GaOZQnjbinU4RV2q9pj0eUG8Ynk64sFHCW8Dqxt9EfeTfjEv5gYTpWyltpjY4iPCA=="],
 
-    "@f0rbit/pulse-client": ["@f0rbit/pulse-client@0.0.1", "", { "peerDependencies": { "hono": "^4.0.0" }, "optionalPeers": ["hono"] }, "sha512-3cjOgezFwYXSkw1ub0jUqM9hvDf1sKMj9Lk7cChqKn2W6kIqaBsPVtIaJ+K2L1E5LSvJZDs20U5GUnN9yAB13g=="],
+    "@f0rbit/pulse-client": ["@f0rbit/pulse-client@0.1.0", "", { "peerDependencies": { "hono": "^4.0.0" }, "optionalPeers": ["hono"] }, "sha512-luQQXgdSGSGZuat43yGwADk1HMEoMJioZh1ujmgHxrDhXVjsS4mPireFuqclx2il8VszFQ0A/Rt/DmzNkMaK5Q=="],
 
     "@f0rbit/ui": ["@f0rbit/ui@1.4.2", "", { "peerDependencies": { "@solidjs/web": "^2.0.5", "solid-js": "^2.0.5" } }, "sha512-VKNNekINpFmTkPkMfm8cS4x8PdxMLEcwNprWKa030LCy0ilPZUhYrwyGDEf9S0Zf9r8FWc7hULvhGP+bbex5WA=="],
 

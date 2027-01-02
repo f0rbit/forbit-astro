@@ -25,7 +25,7 @@
 		"@astrojs/cloudflare": "14.4.11",
 		"@astrojs/solid-js": "8.0.1",
 		"@devpad/api": "2.6.46",
-		"@f0rbit/pulse-client": "^0.0.1",
+		"@f0rbit/pulse-client": "0.1.0",
 		"@f0rbit/ui": "1.4.2",
 		"@solidjs/web": "2.0.6",
 		"astro": "7.5.5",

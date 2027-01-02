@@ -21,7 +21,22 @@ Project-specific conventions and gotchas. Stacks on top of the global `AGENTS.md
 
 - Home's "now" line: `src/assets/now.ts`. Hidden when `null`, blank, future-dated or 30 days old (`src/lib/now.ts`).
 - Series and related posts: `src/assets/series.ts`, by devpad post slug and project URL name (`Project.project_id`). `post.project_ids` holds `Project.id` instead.
-- Post drawings (optional): add `src/assets/art/<slug>.svg`; it shows on the post, and on home while that post is newest. Posts without one look plain. `viewBox="0 0 360 240"`, `currentColor` only, no background or text, ≤3 KB, ids prefixed `<slug>-`; 3-unit contours, 2-unit details, 4-unit emphasis, round joins, construction lines at .32 opacity, hatching as a 7-unit tile rotated 24°, four corner registration crosses. Copy an existing one. `PostArt.astro` hides it from screen readers.
+
+### Adding a drawing for a new post
+
+Optional: a post without one just looks plain. The file name is the only link to the post, so there is no code to change.
+
+1. Get the post's slug, the last part of its URL: `/blog/dev/my-new-post` → `my-new-post`.
+2. Read the post, then offer the owner four different ideas (not variations of one), shown on the dark background at 340 px and at 90 px. They pick. Skip this if they supply the drawing.
+3. Save it as `src/assets/art/<slug>.svg`, starting from a copy of an existing one:
+   - `viewBox="0 0 360 240"`, no `width` or `height`; `currentColor` only; no background, text, scripts, styles or external references; ≤3 KB.
+   - Every `id` starts with `<slug>-`, and each `url(#…)` matches.
+   - Style: 3-unit contours, 2-unit details, 4-unit emphasis, round joins, construction lines at .32 opacity, hatching as a 7-unit tile rotated 24°, four corner registration crosses.
+4. Run `bun test __tests__/unit/art.test.ts`.
+5. Commit and push to `main`; the site rebuilds itself.
+6. Check the live post, and home if it is the newest: the drawing shows on both. `PostArt.astro` inlines it and hides it from screen readers.
+
+It can be pushed before the post is published (unused until that slug is live) or any time after. If the slug changes, rename the file and its ids.
 
 ## Lint and format
 
@@ -49,8 +64,9 @@ Project-specific conventions and gotchas. Stacks on top of the global `AGENTS.md
 ## Pulse analytics
 
 - `PUBLIC_PULSE_*` flows `wrangler.jsonc` vars → `astro.config.mjs` env schema (public-safe `pk_*` defaults) → `Page.astro` → `window.__PULSE_CONFIG__` → `src/lib/pulse.ts`. Not `import.meta.env.PUBLIC_*`: Vite replaces that at build time, so runtime vars never arrive.
-- The `define:vars` config script must come before the `import "../lib/pulse"` script, both direct children of `<head>`. Astro emits the processed script in place as a deferred `type="module"`, so config is set first. Don't merge them.
-- The `Window` augmentation lives in `src/env.d.ts`.
+- It runs only on the `site` host and never on `noindex` pages (`page_config`); elsewhere neither script is emitted.
+- The `define:vars` config script must come before the `import "../lib/pulse"` script, both direct children of `<head>`. Astro emits the processed script in place as a deferred `type="module"` (inlined, so it counts as HTML in the budgets), so config is set first. Don't merge them.
+- Visiting any measured page with `#pulse-ignore` stops counting in that browser; `#pulse-count` resumes. Do Not Track and Global Privacy Control are respected.
 - `src/lib/build-sha.ts` is the source for `BUILD_SHA` (pulse release) and `BUILD_ID` (cache keys; SHA plus build time, so a same-commit publish hook still flushes).
 
 ## What is public, and caching
